@@ -1,0 +1,6 @@
+[user]
+	email = gnutjs@gmail.com
+	name = tjs0
+[credential "https://github.com"]
+	helper = 
+	helper = !/usr/bin/gh auth git-credential
