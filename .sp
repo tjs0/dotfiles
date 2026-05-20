@@ -1,3 +1,10 @@
+## version of lubuntu
+# lsb_release -a
+## kernel version
+# uname -srm
+## update
+# sudo do-release-upgrade
+
 set -o vi
 export EDITOR=vim
 export VISUAL=vim
@@ -5,6 +12,9 @@ export VISUAL=vim
 
 alias esp='vim ~/.sp'
 alias ssp='source ~/.sp'
+
+alias ekp='vim ~/.kp'
+alias skp='source ~/.kp'
 
 alias evp='vim ~/.vimrc'
 
@@ -18,51 +28,35 @@ alias uuu='cd ../../..'
 alias b='cd -'
 
 alias gp='grep -P'
+alias gpr='grep -P -R'
 alias fgp='find . -type f | grep -P'
-alias rgp='rg -uP'
+alias rgp='rg -P'
+
+alias f2c='xclip -selection c <'
 
 alias tls='tmux ls'
 alias tns='tmux new -s'
 alias tat='tmux attach -t'
 
 # fzf
-export FZF_DEFAULT_COMMAND='rgp --files'
+# NB: aliases (e.g. rgp) don't expand in fzf's non-interactive `sh -c`, so use the real binary.
+export FZF_DEFAULT_COMMAND='rg --files'
 
-alias dop='docker compose --file docker-compose.yml pull'
-alias dou='docker compose --file docker-compose.yml up -d'
-# docker container prune
-# docker system prune
+# git
+alias gu='git checkout'
+alias gup='git checkout HEAD~1'
+alias gun='git checkout `git rev-list HEAD..main | tail -1`'
+alias gum='git checkout main'
+alias gfm='git fetch . HEAD:main'
+alias gs='git status'
+alias gd='git diff'
+alias gsh='git show'
+alias gsf='git show --name-only'
+alias gc='git commit -a -m'
+alias gca='git commit -a --amend --no-edit'
+alias glg="git log --color --graph --pretty=format:'%Cred%h%Creset -%C(yellow)%d%Creset %s %Cgreen(%cr) %C(bold blue)<%an>%Creset' --abbrev-commit --branches"
+# git log --oneline --graph -n11
 
-## version of lubuntu
-# lsb_release -a
-## kernel version
-# uname -srm
-## update
-# sudo do-release-upgrade
-
-## --- rename nonsense
-## zero pad rename
-## 1 -> 01
-# rename -n -d 's/^(\d) /sprintf("%02d ", $1)/e' */*
-## --- 1.mp3 -> 01.mp3
-# --- rename -d 's/^(\d)/sprintf("%02d", $1)/e' *
-## 1a -> 01a
-# rename -n -d 's/^(\d)([abc]) /sprintf("%02d$2 ", $1)/e' */*
-## 1. -> 01.
-# rename -n -d 's/^(\d)\./sprintf("%02d.", $1)/e' */*
-## 1-2 -> 01-02
-# rename -n -d 's/^(\d+)-(\d+)/sprintf("%02d-%02d", $1, $2)/e' */*
-## 1 to 2 -> 01-02
-# rename -n -d 's/^(\d+) to (\d+)/sprintf("%02d-%02d", $1, $2)/e' */*
-
-## flatten disc + unknown title
-# rename -n 's|Disc (\d+)/(\d+) unknown title|Disc $1 $2|' */*
-
-emf() {
-  grep -oP "(?<=src=\")[^\"]+" $1 | sed "s/ /%20/g" > $2
-}
-smf() {
-  sed "s/ /%20/g" $1 > $2
-}
-
-# grep -oP '(?<=container_name: ).*' docker-compose.yml | tr '\n' ' '
+# claude
+export MAX_THINKING_TOKENS=10000
+alias ecp='vim ~/.claude/settings.json'

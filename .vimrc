@@ -64,3 +64,5 @@ map <Leader>nf :NERDTreeFind<CR>
 " let g:ctrlp_open_multiple_files='i'
 " let g:ctrlp_working_path_mode = 'a'
 " let g:ctrlp_custom_ignore = '\v[\/](\.git|build|eclipse-bin)$'
+" fzf
+nnoremap <silent> <C-p> :Files<CR>
