@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Print a default worktree name, skipping existing .worktrees/ entries.
+set -uo pipefail
+source "$(dirname "$(readlink -f "$0")")/wt-common.sh"
+
+src="${1:-$PWD}"
+if root="$(wt_main_root "$src")"; then
+  n=1
+  while [ -e "$root/.worktrees/claude-$n" ] \
+     || git -C "$root" show-ref --verify --quiet "refs/heads/claude-$n"; do
+    n=$((n + 1))
+  done
+  printf 'claude-%s\n' "$n"
+else
+  printf 'claude-1\n'
+fi
