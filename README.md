@@ -28,13 +28,13 @@ export PATH="$HOME/.bin:$PATH"
 Spin up parallel `claude` sessions in isolated git worktrees from tmux:
 
 - `prefix + f` — prompt for a name (pre-filled with a default), create a worktree
-  at `<repo>/.worktrees/<name>` off the default branch, open a new window in it,
+  at `<repo>/.worktrees/<name>` off the current commit, open a new window in it,
   and run `claude`. The window title shows the worktree name automatically.
-- `prefix + g` — confirm, then remove the current window's worktree, delete its
-  branch, and close the window. Refuses if there are uncommitted changes or
-  unmerged commits.
+- `prefix + g` — confirm, then remove the current window's worktree and close the
+  window. The branch and its commits are left intact. Refuses only if there are
+  uncommitted changes (staged or unstaged).
 
-To force removal of a dirty/unmerged worktree, run it manually:
+To force removal of a dirty worktree, run it manually:
 
 ```
 wt-clean --force <worktree-path>

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # wt-new <source-path> <name>
-# Create a git worktree at <repo>/.worktrees/<name> off the default branch,
+# Create a git worktree at <repo>/.worktrees/<name> off the current commit,
 # cd into it, and exec claude. On fatal error, drop into an interactive shell
 # so the tmux window stays open and the message is visible.
 set -uo pipefail
@@ -27,15 +27,8 @@ git -C "$root" show-ref --verify --quiet "refs/heads/$name" && die "branch alrea
 
 command -v claude >/dev/null 2>&1 || die "claude not found on PATH"
 
-base="$(wt_default_branch "$root")"
-# Branch from fresh origin/<base> when available; fetch first (best-effort).
-git -C "$root" fetch --quiet origin "$base" 2>/dev/null \
-  || echo "wt-new: warning: could not fetch origin/$base; using local $base" >&2
-if git -C "$root" show-ref --verify --quiet "refs/remotes/origin/$base"; then
-  start="origin/$base"
-else
-  start="$base"
-fi
+# Branch from the current commit (HEAD of the source location).
+start="$(git -C "$src" rev-parse --verify HEAD 2>/dev/null)" || die "could not resolve current commit in: $src"
 
 git -C "$root" worktree add "$wtpath" -b "$name" "$start" || die "git worktree add failed"
 

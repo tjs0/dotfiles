@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # wt-clean [--force] <worktree-path> [window-id]
-# Remove a git worktree and delete its branch, then kill the tmux window.
-# Refuses dirty or unmerged worktrees unless --force is given.
+# Remove a git worktree, then kill the tmux window. Leaves the branch and all
+# commits untouched. Refuses if there are any uncommitted changes (staged or
+# unstaged) unless --force is given.
 set -uo pipefail
 source "$(dirname "$(readlink -f "$0")")/wt-common.sh"
 
@@ -34,38 +35,19 @@ if ! git -C "$root" worktree list --porcelain | grep -qx "worktree $wtpath"; the
   exit 1
 fi
 
-branch="$(git -C "$root" worktree list --porcelain | awk -v p="$wtpath" '
-  /^worktree /{cur=substr($0,10)}
-  /^branch / && cur==p {b=substr($0,8); sub("refs/heads/","",b); print b}')"
-
 if [ "$force" -ne 1 ]; then
   if [ -n "$(git -C "$wtpath" status --porcelain 2>/dev/null)" ]; then
     note "refusing: uncommitted changes. To force: wt-clean --force '$wtpath'"
     exit 1
   fi
-  base="$(wt_default_branch "$root")"
-  if git -C "$root" show-ref --verify --quiet "refs/remotes/origin/$base"; then
-    cmpbase="origin/$base"
-  else
-    cmpbase="$base"
-  fi
-  if [ -n "$branch" ] && git -C "$root" rev-parse --verify --quiet "$cmpbase" >/dev/null; then
-    if [ -n "$(git -C "$root" rev-list "$cmpbase..$branch" 2>/dev/null)" ]; then
-      note "refusing: branch '$branch' has commits not in '$cmpbase'. To force: wt-clean --force '$wtpath'"
-      exit 1
-    fi
-  fi
 fi
 
+# Remove only the worktree. The branch and its commits are left intact.
 if [ "$force" -eq 1 ]; then
   git -C "$root" worktree remove --force "$wtpath" || { note "git worktree remove failed"; exit 1; }
-  [ -n "$branch" ] && { git -C "$root" branch -D "$branch" || note "warning: could not delete branch '$branch'"; }
 else
   git -C "$root" worktree remove "$wtpath" || { note "git worktree remove failed"; exit 1; }
-  [ -n "$branch" ] && { git -C "$root" branch -d "$branch" || note "warning: could not delete branch '$branch'"; }
 fi
-
-git -C "$root" worktree prune
 
 if [ -n "$winid" ] && [ -n "${TMUX:-}" ]; then
   tmux kill-window -t "$winid"
