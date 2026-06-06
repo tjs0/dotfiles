@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # wt-new <source-path> <name>
 # Create a git worktree at <repo>/.worktrees/<name> off the current commit,
-# cd into it, and exec claude. On fatal error, drop into an interactive shell
-# so the tmux window stays open and the message is visible.
+# cd into it, and run claude. When claude exits (cleanly or on error), drop
+# into an interactive shell so the tmux window stays open instead of closing.
 set -uo pipefail
 source "$(dirname "$(readlink -f "$0")")/wt-common.sh"
 
@@ -33,4 +33,11 @@ start="$(git -C "$src" rev-parse --verify HEAD 2>/dev/null)" || die "could not r
 git -C "$root" worktree add "$wtpath" -b "$name" "$start" || die "git worktree add failed"
 
 cd "$wtpath" || die "could not cd into $wtpath"
-exec claude
+
+# Run claude (not exec) so that when it exits the script keeps going and we can
+# drop into an interactive shell, keeping the tmux window open. Without this,
+# the window's command finishes when claude quits and tmux closes the pane.
+claude
+[ -n "${WT_NO_INTERACTIVE:-}" ] && exit 0
+echo "(claude exited — press Ctrl-D to close this window)" >&2
+exec "${SHELL:-bash}" -i
