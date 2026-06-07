@@ -49,6 +49,7 @@ alias gun='git checkout `git rev-list HEAD..main | tail -1`'
 alias gum='git checkout main'
 alias gfm='git fetch . HEAD:main'
 alias gs='git status'
+alias gb='git branch'
 alias gbd='git branch -d'
 alias gd='git diff'
 alias gsh='git show'
@@ -57,6 +58,29 @@ alias gc='git commit -a -m'
 alias gca='git commit -a --amend --no-edit'
 alias glg="git log --color --graph --pretty=format:'%Cred%h%Creset -%C(yellow)%d%Creset %s %Cgreen(%cr) %C(bold blue)<%an>%Creset' --abbrev-commit --branches"
 # git log --oneline --graph -n11
+
+# usage: git-reparent <commit> <newbase> [<tip>]
+git-reparent() {
+    if [ $# -lt 2 ]; then
+        echo "usage: git-reparent <commit> <newbase> [<tip>]" >&2
+        return 1
+    fi
+    local commit="$1" newbase="$2" tip="$3"
+
+    if [ -z "$tip" ]; then
+        local branches count
+        branches=$(git branch --contains "$commit" --format='%(refname:short)')
+        count=$(printf '%s\n' "$branches" | grep -c .)
+        if [ "$count" -ne 1 ]; then
+            echo "expected exactly one branch containing $commit, found $count:" >&2
+            printf '%s\n' "$branches" >&2
+            return 1
+        fi
+        tip="$branches"
+    fi
+
+    git rebase --onto "$newbase" "$commit^" "$tip"
+}
 
 # claude
 export MAX_THINKING_TOKENS=10000
