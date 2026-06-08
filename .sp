@@ -27,10 +27,8 @@ alias uu='cd ../..'
 alias uuu='cd ../../..'
 alias b='cd -'
 
-alias gp='grep -P'
-alias gpr='grep -P -R'
-alias fgp='find . -type f | grep -P'
 alias rgp='rg -P'
+alias fgp='find . -type f | rg -P'
 
 alias f2c='xclip -selection c <'
 
@@ -52,9 +50,10 @@ alias gs='git status'
 alias gb='git branch'
 alias gbd='git branch -d'
 alias gd='git diff'
+alias gdp='git diff HEAD~ HEAD'
 alias gsh='git show'
 alias gsf='git show --name-only'
-alias gc='git commit -a -m'
+alias gc='git commit'
 alias gca='git commit -a --amend --no-edit'
 alias glg="git log --color --graph --pretty=format:'%Cred%h%Creset -%C(yellow)%d%Creset %s %Cgreen(%cr) %C(bold blue)<%an>%Creset' --abbrev-commit --branches"
 # git log --oneline --graph -n11
