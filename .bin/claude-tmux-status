@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Claude Code statusLine command: prints the in-Claude status line AND mirrors
+# context/rate-limit metrics into tmux pane options for the tmux status-right.
+set -uo pipefail
+here="$(dirname "$(readlink -f "$0")")"
+source "$here/claude-tmux-common.sh"
+
+# statusLine JSON arrives on stdin; fall back to $CLAUDE_STATUS_INPUT if empty.
+input="$(cat)"
+if [ -z "$input" ] && [ -n "${CLAUDE_STATUS_INPUT:-}" ] && [ -r "${CLAUDE_STATUS_INPUT}" ]; then
+  input="$(cat "$CLAUDE_STATUS_INPUT")"
+fi
+
+# read exits nonzero on empty/short output; harmless here (no $? check, no set -e).
+# Suppress jq stderr so non-JSON stdin never clutters Claude's log.
+IFS=$'\t' read -r ctx five reset5 seven reset7 < <(printf '%s' "$input" | extract_metrics 2>/dev/null)
+
+# In-Claude line: ctx%, plus 5h/7d when present (integers only).
+ctxd="${ctx%.*}"; ctxd="${ctxd:-?}"
+line="ctx ${ctxd}%"
+[ -n "$five" ]  && line="$line  5h ${five%.*}%"
+[ -n "$seven" ] && line="$line  7d ${seven%.*}%"
+printf '%s\n' "$line"
+
+# Mirror raw metrics into pane options for status-right (no-op outside tmux).
+if [ -n "${TMUX_PANE:-}" ] && command -v tmux >/dev/null 2>&1; then
+  tmux set -p -t "$TMUX_PANE" @claude_ctx       "$ctx"    2>/dev/null || true
+  tmux set -p -t "$TMUX_PANE" @claude_5h        "$five"   2>/dev/null || true
+  tmux set -p -t "$TMUX_PANE" @claude_5h_reset  "$reset5" 2>/dev/null || true
+  tmux set -p -t "$TMUX_PANE" @claude_7d        "$seven"  2>/dev/null || true
+  tmux set -p -t "$TMUX_PANE" @claude_7d_reset  "$reset7" 2>/dev/null || true
+fi

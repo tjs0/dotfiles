@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Render one status ball per Claude pane in the given window id, concatenated.
+# Non-Claude panes contribute nothing. Output is prefixed with a single space
+# when non-empty so a window name reads "2:dotfiles* 🟢"; empty otherwise.
+set -uo pipefail
+here="$(dirname "$(readlink -f "$0")")"
+source "$here/claude-tmux-common.sh"
+win="${1:-}"
+[ -n "$win" ] || exit 0
+command -v tmux >/dev/null 2>&1 || exit 0
+
+out=""
+while IFS= read -r st; do
+  out="$out$(ball_for "$st")"
+done < <(tmux list-panes -t "$win" -F '#{@claude_state}' 2>/dev/null)
+
+[ -n "$out" ] && printf ' %s' "$out"
+exit 0

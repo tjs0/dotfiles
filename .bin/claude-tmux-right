@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Render the status-right segment for the given (active) pane id:
+#   "ctx 42% │ 5h 18% (3h12m) │ 7d 61% (4d)"
+# Reads metric pane options; each segment shows only when its data is present.
+# Empty output for panes with no Claude metrics.
+set -uo pipefail
+here="$(dirname "$(readlink -f "$0")")"
+source "$here/claude-tmux-common.sh"
+pane="${1:-}"
+[ -n "$pane" ] || exit 0
+command -v tmux >/dev/null 2>&1 || exit 0
+
+get() { tmux show -p -t "$pane" -v "$1" 2>/dev/null; }
+ctx="$(get @claude_ctx)"
+five="$(get @claude_5h)";  reset5="$(get @claude_5h_reset)"
+seven="$(get @claude_7d)"; reset7="$(get @claude_7d_reset)"
+
+now="$(date +%s)"
+seg=()
+[ -n "$ctx" ] && seg+=("ctx ${ctx%.*}%")
+if [ -n "$five" ]; then
+  seg+=("5h ${five%.*}% ($(fmt_countdown "${reset5:-0}" "$now"))")
+fi
+if [ -n "$seven" ]; then
+  seg+=("7d ${seven%.*}% ($(fmt_countdown "${reset7:-0}" "$now"))")
+fi
+
+[ "${#seg[@]}" -eq 0 ] && exit 0
+out="${seg[0]}"
+for s in "${seg[@]:1}"; do out="$out │ $s"; done
+printf '%s' "$out"
+exit 0
