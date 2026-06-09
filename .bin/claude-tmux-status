@@ -11,9 +11,12 @@ if [ -z "$input" ] && [ -n "${CLAUDE_STATUS_INPUT:-}" ] && [ -r "${CLAUDE_STATUS
   input="$(cat "$CLAUDE_STATUS_INPUT")"
 fi
 
-# read exits nonzero on empty/short output; harmless here (no $? check, no set -e).
-# Suppress jq stderr so non-JSON stdin never clutters Claude's log.
-IFS=$'\t' read -r ctx five reset5 seven reset7 < <(printf '%s' "$input" | extract_metrics 2>/dev/null)
+# One metric per line into an array (empty lines preserved as empty elements);
+# mapfile avoids the IFS-tab field-collapse that would shift missing-percentage
+# neighbours. Suppress jq stderr so non-JSON stdin never clutters Claude's log.
+mapfile -t metrics < <(printf '%s' "$input" | extract_metrics 2>/dev/null)
+ctx="${metrics[0]:-}"; five="${metrics[1]:-}"; reset5="${metrics[2]:-}"
+seven="${metrics[3]:-}"; reset7="${metrics[4]:-}"
 
 # In-Claude line: ctx%, plus 5h/7d when present (integers only).
 ctxd="${ctx%.*}"; ctxd="${ctxd:-?}"

@@ -25,15 +25,19 @@ fmt_countdown() {
   fi
 }
 
-# Read statusLine JSON on stdin, print tab-separated:
-#   ctx<TAB>5h<TAB>5h_reset<TAB>7d<TAB>7d_reset
-# Absent fields become empty strings (positions preserved via // "").
+# Read statusLine JSON on stdin, print one metric per line, in order:
+#   ctx / 5h / 5h_reset / 7d / 7d_reset
+# Absent fields become empty lines (positions preserved via // "").
+#
+# NB: one-per-line + mapfile, NOT @tsv + `read`. Tab is IFS whitespace, so
+# `IFS=$'\t' read` collapses consecutive tabs and drops empty fields, which
+# left-shifts a missing percentage's neighbours -- that's how reset-at epochs
+# end up rendered as "5h 1781037000%". Newlines + mapfile keep positions exact.
 extract_metrics() {
   jq -r '
-    [ (.context_window.used_percentage // ""),
-      (.rate_limits.five_hour.used_percentage // ""),
-      (.rate_limits.five_hour.resets_at // ""),
-      (.rate_limits.seven_day.used_percentage // ""),
-      (.rate_limits.seven_day.resets_at // "")
-    ] | @tsv'
+    (.context_window.used_percentage // ""),
+    (.rate_limits.five_hour.used_percentage // ""),
+    (.rate_limits.five_hour.resets_at // ""),
+    (.rate_limits.seven_day.used_percentage // ""),
+    (.rate_limits.seven_day.resets_at // "")'
 }
