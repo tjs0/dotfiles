@@ -25,6 +25,33 @@ fmt_countdown() {
   fi
 }
 
+# Background-task output dir for a Claude session, derived from a hook's
+# transcript_path. The /tmp task registry reuses the SAME encoded project name
+# as ~/.claude/projects, so we lift it straight off the transcript path instead
+# of re-encoding cwd ourselves:
+#   transcript: .../projects/<ENCODED>/<SESSION>.jsonl
+#   tasks dir:  /tmp/claude-<uid>/<ENCODED>/<SESSION>/tasks
+# Prints nothing (and fails) when given an empty path.
+tasks_dir_for() {
+  local tp="$1"
+  [ -n "$tp" ] || return 1
+  local enc sess
+  enc="$(basename "$(dirname "$tp")")"
+  sess="$(basename "${tp%.jsonl}")"
+  printf '/tmp/claude-%s/%s/%s/tasks' "$(id -u)" "$enc" "$sess"
+}
+
+# True (0) iff any background task in DIR is still running. A live shell/monitor
+# keeps stdout open on its <id>.output file; a finished task's process has exited
+# and released the fd. fuser exits 0 when at least one file is still held open.
+bg_tasks_running() {
+  local dir="$1"
+  [ -d "$dir" ] || return 1
+  local files=( "$dir"/*.output )
+  [ -e "${files[0]}" ] || return 1   # glob matched nothing -> no tasks
+  fuser "${files[@]}" >/dev/null 2>&1
+}
+
 # Read statusLine JSON on stdin, print one metric per line, in order:
 #   ctx / 5h / 5h_reset / 7d / 7d_reset
 # Absent fields become empty lines (positions preserved via // "").

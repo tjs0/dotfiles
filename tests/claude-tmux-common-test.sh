@@ -23,15 +23,37 @@ check "$(fmt_countdown 1345600 1000000)" "4d"    "4 days"
 check "$(fmt_countdown 1003600 1000000)" "1h0m"  "exactly 1h"
 check "$(fmt_countdown 1086400 1000000)" "1d"    "exactly 1 day"
 
-# extract_metrics: tab-separated ctx,5h,5h_reset,7d,7d_reset from stdin JSON
+# extract_metrics: ctx,5h,5h_reset,7d,7d_reset, one per line, from stdin JSON.
+# (Newline-separated, NOT @tsv -- empty fields must keep their position; see the
+# helper's comment for why tabs would left-shift a missing percentage's reset.)
 full='{"context_window":{"used_percentage":42},"rate_limits":{"five_hour":{"used_percentage":18,"resets_at":1738425600},"seven_day":{"used_percentage":61,"resets_at":1738857600}}}'
-check "$(printf '%s' "$full" | extract_metrics)" "$(printf '42\t18\t1738425600\t61\t1738857600')" "full metrics tsv"
+check "$(printf '%s' "$full" | extract_metrics)" "$(printf '42\n18\n1738425600\n61\n1738857600')" "full metrics"
 
 nolim='{"context_window":{"used_percentage":42}}'
-check "$(printf '%s' "$nolim" | extract_metrics)" "$(printf '42\t\t\t\t')" "no rate_limits -> ctx only"
+check "$(printf '%s' "$nolim" | extract_metrics)" "$(printf '42\n\n\n\n')" "no rate_limits -> ctx only"
 
 one='{"context_window":{"used_percentage":7},"rate_limits":{"five_hour":{"used_percentage":3,"resets_at":111}}}'
-check "$(printf '%s' "$one" | extract_metrics)" "$(printf '7\t3\t111\t\t')" "partial rate_limits"
+check "$(printf '%s' "$one" | extract_metrics)" "$(printf '7\n3\n111\n\n')" "partial rate_limits"
+
+# tasks_dir_for: lift encoded project + session off a transcript_path
+uid="$(id -u)"
+check "$(tasks_dir_for /home/u/.claude/projects/-home-u-code-proj/abc123.jsonl)" \
+      "/tmp/claude-$uid/-home-u-code-proj/abc123/tasks" "tasks dir from transcript path"
+check "$(tasks_dir_for '' 2>/dev/null; echo rc=$?)" "rc=1" "empty transcript -> fail"
+
+# bg_tasks_running: a live process holds its <id>.output open; a finished one has
+# released it. Exercise with real fds in a temp dir.
+td="$(mktemp -d)"
+( exec >"$td/b1.output" 2>&1; sleep 5 ) &   # running task keeps stdout open
+held=$!
+sleep 0.3
+if bg_tasks_running "$td"; then echo "ok: detects a running task"; else echo "FAIL: detects a running task"; fail=1; fi
+kill "$held" 2>/dev/null; wait "$held" 2>/dev/null
+if bg_tasks_running "$td"; then echo "FAIL: finished task counts as running"; fail=1; else echo "ok: finished task not running"; fi
+: > "$td/leftover.output"   # a closed leftover output file is not "running"
+if bg_tasks_running "$td"; then echo "FAIL: closed output file counts as running"; fail=1; else echo "ok: closed output file not running"; fi
+rm -rf "$td"
+if bg_tasks_running "$td"; then echo "FAIL: missing dir counts as running"; fail=1; else echo "ok: missing dir not running"; fi
 
 [ "$fail" -eq 0 ] && echo "ALL PASS" || echo "SOME FAILED"
 exit "$fail"

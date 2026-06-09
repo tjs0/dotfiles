@@ -1,33 +1,55 @@
 #!/usr/bin/env bash
 # Set this Claude pane's @claude_state, used by hooks. Keyed by $TMUX_PANE.
 #   running | idle  -> set verbatim
-#   waiting         -> idle if the pane is currently on-screen (already "read"),
-#                      else waiting (unread)
+#   waiting         -> needs user: idle if the pane is on-screen (already
+#                      "read"), else waiting (unread)
+#   done            -> turn ended (Stop hook). If background tasks are still
+#                      running the harness will auto-resume the turn when they
+#                      finish, so the user needn't look -> stay running (green).
+#                      Otherwise behave like waiting. transcript_path comes in on
+#                      stdin as the hook JSON.
 #   clear           -> unset (ball disappears)
 set -uo pipefail
+here="$(dirname "$(readlink -f "$0")")"
+source "$here/claude-tmux-common.sh"
 state="${1:-}"
 pane="${TMUX_PANE:-}"
 [ -n "$pane" ] || exit 0
 command -v tmux >/dev/null 2>&1 || exit 0
+
+# waiting: idle when the user is already looking at this pane, else unread.
+set_waiting() {
+  local viewing
+  viewing="$(tmux display -p -t "$pane" \
+    '#{&&:#{session_attached},#{&&:#{window_active},#{pane_active}}}' 2>/dev/null)"
+  if [ "$viewing" = "1" ]; then
+    tmux set -p -t "$pane" @claude_state idle 2>/dev/null || true
+  else
+    tmux set -p -t "$pane" @claude_state waiting 2>/dev/null || true
+  fi
+}
 
 case "$state" in
   clear)
     tmux set -p -u -t "$pane" @claude_state 2>/dev/null || true
     ;;
   waiting)
-    viewing="$(tmux display -p -t "$pane" \
-      '#{&&:#{session_attached},#{&&:#{window_active},#{pane_active}}}' 2>/dev/null)"
-    if [ "$viewing" = "1" ]; then
-      tmux set -p -t "$pane" @claude_state idle 2>/dev/null || true
+    set_waiting
+    ;;
+  done)
+    tp="$(jq -r '.transcript_path // empty' 2>/dev/null)"
+    dir="$(tasks_dir_for "$tp" 2>/dev/null)"
+    if [ -n "$dir" ] && bg_tasks_running "$dir"; then
+      tmux set -p -t "$pane" @claude_state running 2>/dev/null || true
     else
-      tmux set -p -t "$pane" @claude_state waiting 2>/dev/null || true
+      set_waiting
     fi
     ;;
   running|idle)
     tmux set -p -t "$pane" @claude_state "$state" 2>/dev/null || true
     ;;
   *)
-    echo "usage: claude-tmux-state <running|waiting|idle|clear>" >&2
+    echo "usage: claude-tmux-state <running|waiting|done|idle|clear>" >&2
     exit 2
     ;;
 esac
