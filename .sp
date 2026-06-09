@@ -6,6 +6,8 @@
 # sudo do-release-upgrade
 
 set -o vi
+bind -m vi-insert  '"\C-l": clear-screen'
+bind -m vi-command '"\C-l": clear-screen'
 export EDITOR=vim
 export VISUAL=vim
 # sudo update-alternatives --set editor /usr/bin/vim.basic
