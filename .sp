@@ -84,5 +84,9 @@ git-reparent() {
 }
 
 # claude
-export MAX_THINKING_TOKENS=10000
 alias ecp='vim ~/.claude/settings.json'
+alias clp='claude plugin'
+alias clu='claude update'
+alias clus='npx skillfish update'
+# https://github.com/gididaf/sprite-forge\
+# curl -fsSL https://raw.githubusercontent.com/gididaf/sprite-forge/main/install.sh | bash
