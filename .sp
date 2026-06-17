@@ -57,6 +57,7 @@ alias gsh='git show'
 alias gsf='git show --name-only'
 alias gc='git commit'
 alias gca='git commit -a --amend --no-edit'
+alias gm='git merge --ff-only'
 alias glg="git log --color --graph --pretty=format:'%Cred%h%Creset -%C(yellow)%d%Creset %s %Cgreen(%cr) %C(bold blue)<%an>%Creset' --abbrev-commit --branches"
 # git log --oneline --graph -n11
 
