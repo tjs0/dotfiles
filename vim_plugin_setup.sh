@@ -26,4 +26,5 @@ git commit -m 'initial commit'
 
 # update process
 # git submodule update --remote --merge
+# git add .
 # git commit -m 'updated'
