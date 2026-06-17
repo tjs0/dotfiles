@@ -17,6 +17,14 @@ ln -s ~/code/dotfiles/.gitignore_global .gitignore_global
 ./code/vim_plugin_setup.sh
 ```
 
+Symlink the Claude skills (see [Claude skills](#claude-skills) for details):
+```
+mkdir -p ~/.claude/skills
+for d in ~/code/dotfiles/claude-skills/*/; do
+  ln -s "$d" ~/.claude/skills/"$(basename "$d")"
+done
+```
+
 Add to end of .bashrc
 ```
 source ~/.sp
@@ -70,3 +78,25 @@ The `.tmux.conf` wiring lives in this repo. The Claude side lives in
     "SessionEnd":       [ { "hooks": [ { "type": "command", "command": "$HOME/.bin/claude-tmux-state clear" } ] } ]
   }
 ```
+
+## Claude skills
+
+Custom [Claude Code](https://claude.ai/code) skills are tracked here under
+`claude-skills/`, one directory per skill (each with a `SKILL.md`). Claude Code
+discovers skills from `~/.claude/skills/`, so each one is symlinked into place
+rather than copied — edit it here, and the change is live immediately.
+
+Symlink them all with the loop in the setup block above, or one at a time:
+
+```
+ln -s ~/code/dotfiles/claude-skills/<name> ~/.claude/skills/<name>
+```
+
+Current skills:
+
+- `lemonade-image-gen` — generate images locally via a running
+  [Lemonade Server](https://lemonade-server.ai/) (OpenAI-compatible image API at
+  `http://localhost:13305`, default model SD-Turbo). Ask Claude to "generate an
+  image of …" and it saves a PNG to the current directory. Requires the server
+  to be running (`lemonade-server serve`).
+
