@@ -2,25 +2,23 @@
 sudo apt install tmux vim fzf ripgrep git gh
 gh auth login
 
-mkdir ~/code
-cd ~/code
-gh repo clone tjs0/dotfiles
 cd ~
+gh repo clone tjs0/dotfiles
 
-ln -s ~/code/dotfiles/.sp .sp
-ln -s ~/code/dotfiles/.vimrc .vimrc
-ln -s ~/code/dotfiles/.tmux.conf .tmux.conf
-ln -s ~/code/dotfiles/.gitconfig .gitconfig
-ln -s ~/code/dotfiles/.bin .bin
-ln -s ~/code/dotfiles/.gitignore_global .gitignore_global
-./code/tmux_plugin_setup.sh
-./code/vim_plugin_setup.sh
+ln -s ~/dotfiles/.sp .sp
+ln -s ~/dotfiles/.vimrc .vimrc
+ln -s ~/dotfiles/.tmux.conf .tmux.conf
+ln -s ~/dotfiles/.gitconfig .gitconfig
+ln -s ~/dotfiles/.bin .bin
+ln -s ~/dotfiles/.gitignore_global .gitignore_global
+./dotfiles/tmux_plugin_setup.sh
+./dotfiles/vim_plugin_setup.sh
 ```
 
 Symlink the Claude skills (see [Claude skills](#claude-skills) for details):
 ```
 mkdir -p ~/.claude/skills
-for d in ~/code/dotfiles/claude-skills/*/; do
+for d in ~/dotfiles/claude-skills/*/; do
   ln -s "$d" ~/.claude/skills/"$(basename "$d")"
 done
 ```
@@ -89,7 +87,7 @@ rather than copied — edit it here, and the change is live immediately.
 Symlink them all with the loop in the setup block above, or one at a time:
 
 ```
-ln -s ~/code/dotfiles/claude-skills/<name> ~/.claude/skills/<name>
+ln -s ~/dotfiles/claude-skills/<name> ~/.claude/skills/<name>
 ```
 
 Current skills:
