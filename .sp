@@ -60,6 +60,9 @@ alias gca='git commit -a --amend --no-edit'
 alias gm='git merge --ff-only'
 alias glg="git log --color --graph --pretty=format:'%Cred%h%Creset -%C(yellow)%d%Creset %s %Cgreen(%cr) %C(bold blue)<%an>%Creset' --abbrev-commit --branches"
 # git log --oneline --graph -n11
+# gh repo create tjs0/... --private --source=. --remote=origin --push
+## delete local copy of origin/HEAD
+# git remote set-head origin -d
 
 # usage: git-reparent <commit> <newbase> [<tip>]
 git-reparent() {
@@ -91,3 +94,20 @@ alias clu='claude update'
 alias clus='npx skillfish update'
 # https://github.com/gididaf/sprite-forge\
 # curl -fsSL https://raw.githubusercontent.com/gididaf/sprite-forge/main/install.sh | bash
+
+# archives
+# unzip foo.zip
+# untargz foo.tar.gz
+alias untargz='tar -xvzf'
+
+# symlink
+# ln -s /full/path/target link
+
+# fix appimage issue
+# https://www.randomds.com/2025/08/25/fixing-appimage-sandbox-errors-on-ubuntu-a-complete-system-wide-solution/
+
+# open file
+alias of=xdg-open
+
+# claude effort
+#   "CLAUDE_EFFORT": "medium",
