@@ -59,6 +59,11 @@ The `.bin/claude-tmux-*` scripts surface Claude Code status in tmux:
   7d 61% (4d)` for the Claude session in the active pane (5h/7d appear on
   Pro/Max plans after the first response).
 
+The `Stop` hook reports `done` rather than `waiting`: `claude-tmux-state` checks
+whether the session still has background tasks holding their `*.output` fds open
+(`bg_tasks_running`). If it does, the harness will auto-resume the turn on its
+own, so the ball stays 🟢 instead of asking for attention it doesn't need.
+
 The `.tmux.conf` wiring lives in this repo. The Claude side lives in
 `~/.claude/settings.json` (machine-local, not tracked here) — reproduce it with:
 
@@ -71,7 +76,7 @@ The `.tmux.conf` wiring lives in this repo. The Claude side lives in
     "SessionStart":     [ { "matcher": "startup|resume", "hooks": [ { "type": "command", "command": "$HOME/.bin/claude-tmux-state idle" } ] } ],
     "UserPromptSubmit": [ { "hooks": [ { "type": "command", "command": "$HOME/.bin/claude-tmux-state running" } ] } ],
     "PostToolUse":      [ { "hooks": [ { "type": "command", "command": "$HOME/.bin/claude-tmux-state running" } ] } ],
-    "Stop":             [ { "hooks": [ { "type": "command", "command": "$HOME/.bin/claude-tmux-state waiting" } ] } ],
+    "Stop":             [ { "hooks": [ { "type": "command", "command": "$HOME/.bin/claude-tmux-state done" } ] } ],
     "Notification":     [ { "hooks": [ { "type": "command", "command": "$HOME/.bin/claude-tmux-state waiting" } ] } ],
     "SessionEnd":       [ { "hooks": [ { "type": "command", "command": "$HOME/.bin/claude-tmux-state clear" } ] } ]
   }
@@ -98,3 +103,73 @@ Current skills:
   image of …" and it saves a PNG to the current directory. Requires the server
   to be running (`lemonade-server serve`).
 
+
+## Prior art: Herdr
+
+[Herdr](https://herdr.dev/) is a Rust client-server terminal multiplexer built
+around coding agents — "tmux rebuilt for agents". It covers much of the same
+ground as the `claude-tmux-*` scripts and the worktree bindings above, so it's
+worth knowing what overlaps, what this setup does better, and what's worth
+stealing.
+
+### Overlap — already covered here
+
+| Herdr | Here |
+| --- | --- |
+| Agent lifecycle states (Working / Blocked / Done / Idle / Unknown) | `claude-tmux-balls` — 🟢 running, 🟡 waiting, ⚪ idle, one ball per pane |
+| Done vs Idle = "has the tab been seen" | read-latch: `pane-focus-in` + `after-select-window` → `claude-tmux-read` |
+| `herdr worktree create --branch X` | `prefix + f` → `wt-new` (pre-filled next-free name) |
+| `herdr worktree remove --workspace X` | `prefix + g` → `wt-clean` (confirms, refuses if dirty, keeps the branch) |
+| Detach/reattach with processes alive | the tmux server. Neither survives a *server* restart |
+
+### What this setup does better
+
+- **Rate limits and context.** `status-right` shows
+  `ctx 42% │ 5h 18% (3h12m) │ 7d 61% (4d)`. Herdr is agent-agnostic and has no
+  equivalent — it can't read Claude's statusLine JSON.
+- **State is reported, not inferred.** Herdr detects most agents by
+  pattern-matching the bottom of the terminal ("screen manifests"), with native
+  integrations for a few. These balls come straight from Claude's own lifecycle
+  hooks, so there's no heuristic to break when the TUI changes.
+- **The background-task refinement** (see above) — Herdr would show such a
+  session as Done/Blocked and pull attention for nothing.
+- **No migration.** `C-Space` prefix, vi copy-mode, vim-tmux-navigator,
+  tmux-jump, tmux-yank and tmux-fzf all keep working.
+
+### What Herdr has that this doesn't
+
+- **Multi-agent.** Codex, Cursor CLI, OpenCode, Copilot CLI, Devin, Droid, Pi,
+  Kimi in one view. The hooks here are Claude-only — a Codex pane gets a bare
+  window name. Worth nothing until a second agent is in daily use.
+- **An agents sidebar.** State rolls up pane → tab → workspace in a sortable
+  list. Balls in window names stop scaling somewhere around 8–10 windows, and
+  can't answer "which ones are blocked?" without scanning.
+- **Workspace as a layer above windows**, one per repo, vs. this flat window
+  list plus `prefix + s` choose-tree.
+- **Programmatic orchestration** — `herdr agent prompt reviewer "…" --wait`,
+  `herdr agent wait X --until blocked`. One agent driving another.
+- **Multi-machine in one client** (`herdr machine add workbox`).
+- **Plugins + `config.toml`**, reloadable with `herdr server reload-config`.
+
+### Ideas worth stealing
+
+1. **Split 🟡 into blocked vs. finished.** Right now `Stop` and `Notification`
+   both land on `waiting`. Herdr separates *Blocked* (needs an answer — a
+   permission prompt or a question) from *Done* (turn finished, unseen). Those
+   want different urgency: give them different glyphs, e.g. 🔴 blocked / 🟡
+   done-unread. The hook data to tell them apart is already arriving — the two
+   hooks are distinct call sites in `claude-tmux-state`.
+2. **An agents picker.** A `prefix` binding that fzf's over all panes with
+   `@claude_state` set, sorted blocked-first, and jumps to the chosen one.
+   tmux-fzf is already installed and `@claude_state` is already a pane option,
+   so this is mostly a `tmux list-panes -a -F` one-liner.
+3. **A workspace layer.** Herdr's one-workspace-per-repo maps onto tmux sessions
+   rather than windows. `prefix + s` already sorts sessions by name; a
+   session-level state roll-up (worst state of any pane in the session) in
+   `status-left` would make a many-repo day legible.
+4. **Agent-to-agent orchestration.** `send-keys` plus polling `@claude_state`
+   gets most of `herdr agent prompt --wait`. Fiddly, but the state machine that
+   makes it possible already exists.
+5. **`pane_history`-style scrollback persistence** across server restarts —
+   Herdr ships it as experimental and flags that it writes sensitive content to
+   disk. Same caveat would apply here.
