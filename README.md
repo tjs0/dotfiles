@@ -23,6 +23,14 @@ for d in ~/dotfiles/claude-skills/*/; do
 done
 ```
 
+Symlink the Claude slash commands (see [Claude commands](#claude-commands)):
+```
+mkdir -p ~/.claude/commands
+for f in ~/dotfiles/claude-commands/*.md; do
+  ln -s "$f" ~/.claude/commands/"$(basename "$f")"
+done
+```
+
 Add to end of .bashrc
 ```
 source ~/.sp
@@ -102,6 +110,27 @@ Current skills:
   `http://localhost:13305`, default model SD-Turbo). Ask Claude to "generate an
   image of …" and it saves a PNG to the current directory. Requires the server
   to be running (`lemonade-server serve`).
+
+## Claude commands
+
+Custom Claude Code slash commands are tracked here under `claude-commands/`, one
+Markdown file per command. Claude Code discovers them from `~/.claude/commands/`,
+so each file is symlinked into place, like the skills. Symlinking per file rather
+than the whole directory leaves room for machine-local commands alongside them.
+
+Symlink them all with the loop in the setup block above, or one at a time:
+
+```
+ln -s ~/dotfiles/claude-commands/<name>.md ~/.claude/commands/<name>.md
+```
+
+Current commands:
+
+- `/afk` -- work autonomously without asking for input while I'm away.
+- `/shutdown` -- reach a safe stopping point fast, commit finished work, and
+  write a handoff file to `~/.claude/handoffs/` before powering off.
+- `/resume-handoff` -- after a restart, find the newest handoff for the current
+  directory, check it against git, and continue from its next step.
 
 
 ## Prior art: Herdr
