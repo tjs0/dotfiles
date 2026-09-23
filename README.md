@@ -127,9 +127,9 @@ ln -s ~/dotfiles/claude-commands/<name>.md ~/.claude/commands/<name>.md
 Current commands:
 
 - `/afk` -- work autonomously without asking for input while I'm away.
-- `/shutdown` -- reach a safe stopping point fast, commit finished work, and
+- `/handoff-save` -- reach a safe stopping point fast, commit finished work, and
   write a handoff file to `~/.claude/handoffs/` before powering off.
-- `/resume-handoff` -- after a restart, find the newest handoff for the current
+- `/handoff-resume` -- after a restart, find the newest handoff for the current
   directory, check it against git, and continue from its next step.
 
 
