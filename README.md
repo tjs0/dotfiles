@@ -31,6 +31,11 @@ for f in ~/dotfiles/claude-commands/*.md; do
 done
 ```
 
+Symlink the global Claude instructions (see [Claude global instructions](#claude-global-instructions)):
+```
+ln -s ~/dotfiles/claude-config/CLAUDE.md ~/.claude/CLAUDE.md
+```
+
 Add to end of .bashrc
 ```
 source ~/.sp
@@ -131,6 +136,12 @@ Current commands:
   write a handoff file to `~/.claude/handoffs/` before powering off.
 - `/handoff-resume` -- after a restart, find the newest handoff for the current
   directory, check it against git, and continue from its next step.
+
+## Claude global instructions
+
+`claude-config/CLAUDE.md` holds the user-level instructions Claude Code loads in
+every project. It is symlinked to `~/.claude/CLAUDE.md` with the command in the
+setup block above.
 
 
 ## Prior art: Herdr
