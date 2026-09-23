@@ -11,7 +11,7 @@ A project's own CLAUDE.md wins where it disagrees with this file.
 
 ## Standing answers (don't ask these)
 
-- Execution mode: always subagent-driven, one subagent per task.
+- Execution mode: subagent-driven.
 - Write specs and plans in the main session. If any design or planning work
   is delegated, dispatch it with `model: opus`.
 - After I approve a spec, write the implementation plan. Commit the spec and
@@ -21,10 +21,8 @@ A project's own CLAUDE.md wins where it disagrees with this file.
 - When executing an approved plan, keep going through every task to the end.
   Don't stop between tasks to check in; stop only when blocked on a decision
   that is genuinely mine.
-- Commit each completed task or distinct change as its own commit, without
-  asking.
-- Never `git push` and never merge to main unless I say so. I merge and push
-  myself, then tell you.
+- Commit each completed task or distinct change as its own commit, unasked.
+  Never push or merge to main unless I say so; I do that myself.
 - Backwards compatibility: my projects are pre-release unless the project
   says otherwise. Rename and restructure freely; no migration shims.
 
@@ -37,16 +35,11 @@ A project's own CLAUDE.md wins where it disagrees with this file.
   `docs/` file in the same change that produced it. Memory may mirror
   `docs/`, never replace it.
 - Code and docs diverging is a bug, fixed in the same change.
-- Docs state what is true, never what changed. Git holds the history.
-  - Rewrite, don't annotate: "X is now Y" becomes "X is Y". No "used to
-    be", "was swapped", "previously", dated headings, or "Resolved ->"
-    lines.
-  - A settled question leaves no scar. The answer goes in the docs and the
-    question disappears from `docs/TODO.md`. The story of how it was decided
-    goes in the commit message.
-  - Keep a note about a rejected alternative only as a forward-looking guard,
-    when a future reader would plausibly undo the decision, and argue it on
-    the merits rather than recount the sequence.
+- Docs state what is true, never what changed; git holds history. No "now",
+  "used to be", "previously", dated headings, or "Resolved ->" lines. A
+  settled question leaves `docs/TODO.md`; the story goes in the commit message.
+- Keep a rejected alternative only as a forward-looking guard, when a future
+  reader would plausibly undo the decision, argued on the merits.
 - A true claim with a wrong reason is worse than no reason. If you cannot
   verify a claim, cut it rather than soften it.
 - Prefer claims that cannot rot: name things rather than count them.
@@ -61,11 +54,9 @@ design and all its plans have shipped:
    `-design` suffix) and rewrite it to describe the current state, per the
    rules above.
 2. Delete its plans. They are purely historical; git history keeps them.
-3. Fix every reference to the old paths: `grep -rn` the whole repo, not just
-   `docs/` (README, other design docs, doc comments in code).
+3. Fix every reference to the old paths (`grep -rn` the whole repo).
 4. Commit that as its own final commit.
 
-A spec covering several slices moves only when all of them have shipped.
 Never link a plan from the README or a design doc; the link breaks when the
 plan is deleted.
 
@@ -75,14 +66,13 @@ never keep a spec or plan there: specs and plans belong in `docs/superpowers/`.
 ## TODO convention
 
 Each project keeps `docs/TODO.md`: open items, deferred follow-ups, and
-what's next, most important first. Short entries, current state only.
+what's next, most important first. Short entries, current state only; a
+fresh session must be able to resume from it alone.
 
 - When I ask "what's next?", answer from `docs/TODO.md` (create it from the
   repo's docs and git log if it doesn't exist).
 - When you finish work, defer something, or I raise an idea we don't act on,
   update `docs/TODO.md` in the same commit.
-- `docs/TODO.md` is what lets me `/clear` instead of `/compact`: a fresh
-  session should be able to pick up from it alone.
 
 ## Working habits
 
@@ -94,7 +84,6 @@ what's next, most important first. Short entries, current state only.
 
 ## Shell habits
 
-- Don't poll with `sleep`. Use `run_in_background` or Monitor.
 - Wrap anything that can hang (headless Godot, `flutter test`, game
   binaries) in `timeout`.
 - Check exit codes, not just the tail of the output. A pipeline like
