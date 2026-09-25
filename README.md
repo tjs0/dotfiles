@@ -95,6 +95,21 @@ The `.tmux.conf` wiring lives in this repo. The Claude side lives in
   }
 ```
 
+## Claude Godot guard
+
+`.bin/claude-godot-guard` is a `PreToolUse` hook on Bash that stops Claude from
+launching Godot on the real display or with audio, so agent screenshot and
+visual-check runs never pop up a window or play game music while you work. It
+denies any `godot` launch that is not either `--headless` or
+`xvfb-run ... godot --audio-driver Dummy ...`, and the denial tells Claude the
+right form. Xvfb alone hides the window but still plays sound; `--headless`
+implies the dummy audio driver. Scripts that launch Godot internally are not
+inspected. Wire it up in `~/.claude/settings.json`:
+
+```json
+    "PreToolUse": [ { "matcher": "Bash", "hooks": [ { "type": "command", "command": "$HOME/.bin/claude-godot-guard" } ] } ]
+```
+
 ## Claude skills
 
 Custom [Claude Code](https://claude.ai/code) skills are tracked here under
