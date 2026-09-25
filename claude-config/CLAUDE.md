@@ -8,6 +8,10 @@ A project's own CLAUDE.md wins where it disagrees with this file.
 - No em-dashes anywhere: prose, code, comments, commit messages, docs. Use
   two hyphens, a comma, or a new sentence.
 - No emojis.
+- American spelling everywhere: prose, docs, comments, identifiers, file
+  names, data keys ("color", "center", "gray", "canceled"). Leave vendored
+  code, URLs, quoted titles of external works, and third-party API names as
+  they are.
 
 ## Standing answers (don't ask these)
 
