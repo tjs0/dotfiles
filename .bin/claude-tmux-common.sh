@@ -41,15 +41,41 @@ tasks_dir_for() {
   printf '/tmp/claude-%s/%s/%s/tasks' "$(id -u)" "$enc" "$sess"
 }
 
-# True (0) iff any background task in DIR is still running. A live shell/monitor
-# keeps stdout open on its <id>.output file; a finished task's process has exited
-# and released the fd. fuser exits 0 when at least one file is still held open.
+# True (0) iff the subagent transcript FILE belongs to an agent still working:
+# its last assistant entry has not ended the turn (stop_reason "end_turn").
+# An agent killed mid-turn never writes end_turn, so a transcript untouched for
+# AGENT_STALE_MIN minutes counts as dead rather than pinning the ball green.
+AGENT_STALE_MIN="${AGENT_STALE_MIN:-60}"
+agent_running() {
+  local f="$1"
+  [ -f "$f" ] || return 1
+  [ -n "$(find "$f" -mmin "-$AGENT_STALE_MIN" 2>/dev/null)" ] || return 1
+  local stop
+  stop="$(tail -n 50 "$f" | jq -rs \
+    '[.[] | select(.type == "assistant")] | last | .message.stop_reason // ""' \
+    2>/dev/null)"
+  [ "$stop" != "end_turn" ]
+}
+
+# True (0) iff any background task in DIR is still running. Two kinds:
+#   shell/monitor: a regular <id>.output file; the live process keeps stdout
+#                  open on it and releases the fd on exit (checked with fuser).
+#   agent:         <id>.output is a symlink to the subagent's transcript, which
+#                  no process holds open, so ask agent_running instead.
 bg_tasks_running() {
   local dir="$1"
   [ -d "$dir" ] || return 1
-  local files=( "$dir"/*.output )
-  [ -e "${files[0]}" ] || return 1   # glob matched nothing -> no tasks
-  fuser "${files[@]}" >/dev/null 2>&1
+  local f shells=()
+  for f in "$dir"/*.output; do
+    [ -e "$f" ] || [ -L "$f" ] || continue   # glob matched nothing
+    if [ -L "$f" ]; then
+      agent_running "$(readlink -f "$f")" && return 0
+    else
+      shells+=( "$f" )
+    fi
+  done
+  [ "${#shells[@]}" -gt 0 ] || return 1
+  fuser "${shells[@]}" >/dev/null 2>&1
 }
 
 # Read statusLine JSON on stdin, print one metric per line, in order:

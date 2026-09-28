@@ -73,9 +73,11 @@ The `.bin/claude-tmux-*` scripts surface Claude Code status in tmux:
   Pro/Max plans after the first response).
 
 The `Stop` hook reports `done` rather than `waiting`: `claude-tmux-state` checks
-whether the session still has background tasks holding their `*.output` fds open
-(`bg_tasks_running`). If it does, the harness will auto-resume the turn on its
-own, so the ball stays 🟢 instead of asking for attention it doesn't need.
+whether the session still has background tasks running (`bg_tasks_running`): a
+shell or monitor whose `*.output` fd is still held open, or a background agent
+(its `*.output` is a symlink to the subagent transcript) whose last assistant
+entry hasn't ended its turn. If it does, the harness will auto-resume the turn on
+its own, so the ball stays 🟢 instead of asking for attention it doesn't need.
 
 The `.tmux.conf` wiring lives in this repo. The Claude side lives in
 `~/.claude/settings.json` (machine-local, not tracked here) — reproduce it with:

@@ -55,5 +55,22 @@ if bg_tasks_running "$td"; then echo "FAIL: closed output file counts as running
 rm -rf "$td"
 if bg_tasks_running "$td"; then echo "FAIL: missing dir counts as running"; fail=1; else echo "ok: missing dir not running"; fi
 
+# Agent tasks: <id>.output is a symlink to the subagent transcript; running until
+# its last assistant entry has stop_reason end_turn.
+td="$(mktemp -d)"
+tr="$td/agent-x.jsonl"
+mkdir "$td/tasks"
+ln -s "$tr" "$td/tasks/ax.output"
+printf '%s\n' '{"type":"assistant","message":{"stop_reason":null,"content":[{"type":"tool_use"}]}}' \
+              '{"type":"user","message":{"content":[{"type":"tool_result"}]}}' > "$tr"
+if bg_tasks_running "$td/tasks"; then echo "ok: mid-turn agent running"; else echo "FAIL: mid-turn agent running"; fail=1; fi
+printf '%s\n' '{"type":"assistant","message":{"stop_reason":"end_turn","content":[{"type":"text"}]}}' \
+              '{"type":"attachment"}' >> "$tr"
+if bg_tasks_running "$td/tasks"; then echo "FAIL: finished agent counts as running"; fail=1; else echo "ok: finished agent not running"; fi
+printf '%s\n' '{"type":"assistant","message":{"stop_reason":null,"content":[{"type":"tool_use"}]}}' > "$tr"
+touch -d '2 hours ago' "$tr"
+if bg_tasks_running "$td/tasks"; then echo "FAIL: stale agent counts as running"; fail=1; else echo "ok: stale agent not running"; fi
+rm -rf "$td"
+
 [ "$fail" -eq 0 ] && echo "ALL PASS" || echo "SOME FAILED"
 exit "$fail"
