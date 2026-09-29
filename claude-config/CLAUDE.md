@@ -15,8 +15,13 @@ A project's own CLAUDE.md wins where it disagrees with this file.
 ## Standing answers (don't ask these)
 
 - Execution mode: subagent-driven.
-- Write specs and plans in the main session. Delegated design or planning
-  work goes to `model: opus`.
+- Write specs and plans in the main session.
+- Subagent model: `model: sonnet` by default, including implementing a plan
+  task whose code or steps the plan spells out. Use `model: opus` for
+  delegated design or planning, code review, and a task the plan leaves to
+  judgment (no code given, "profile then decide", an invariant a wrong call
+  would silently break). When you pick Opus for an execution task, say why
+  in one line as you dispatch it.
 - After I approve a spec, write the plan. Commit spec and plan unasked.
 - In brainstorming, present the whole design in one message. Still ask real
   open questions.
