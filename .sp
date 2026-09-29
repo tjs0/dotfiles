@@ -59,12 +59,14 @@ alias gc='git commit'
 alias gca='git commit -a --amend --no-edit'
 alias gm='git merge --ff-only'
 alias glg="git log --color --graph --pretty=format:'%Cred%h%Creset -%C(yellow)%d%Creset %s %Cgreen(%cr) %C(bold blue)<%an>%Creset' --abbrev-commit --branches"
+alias gimme='gfm && gum && gb -d'
 # git log --oneline --graph -n11
 # gh repo create tjs0/... --private --source=. --remote=origin --push
 ## delete local copy of origin/HEAD
 # git remote set-head origin -d
 
 # usage: git-reparent <commit> <newbase> [<tip>]
+# > git-reparent branch1 branch2 branch1-parent
 git-reparent() {
     if [ $# -lt 2 ]; then
         echo "usage: git-reparent <commit> <newbase> [<tip>]" >&2
@@ -108,6 +110,3 @@ alias untargz='tar -xvzf'
 
 # open file
 alias of=xdg-open
-
-# claude effort
-#   "CLAUDE_EFFORT": "medium",
