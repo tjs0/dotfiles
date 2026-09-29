@@ -1,0 +1,10 @@
+#!/bin/sh
+# Prefers GNU timeout over Ubuntu's uutils one. When the monitored command dies
+# from a signal, uutils timeout re-raises that signal on itself without first
+# disabling core dumps, so a child that aborts or segfaults makes timeout dump
+# core too and Apport shows a desktop crash popup. GNU timeout sets
+# RLIMIT_CORE to 0 before re-raising.
+if command -v gnutimeout >/dev/null 2>&1; then
+  exec gnutimeout "$@"
+fi
+exec /usr/bin/timeout "$@"

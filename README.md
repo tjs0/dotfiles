@@ -112,6 +112,15 @@ inspected. Wire it up in `~/.claude/settings.json`:
     "PreToolUse": [ { "matcher": "Bash", "hooks": [ { "type": "command", "command": "$HOME/.bin/claude-godot-guard" } ] } ]
 ```
 
+## timeout wrapper
+
+`.bin/timeout` execs GNU `gnutimeout` when installed, else `/usr/bin/timeout`.
+Ubuntu's default `timeout` is the uutils one, which re-raises a crashed
+child's signal without disabling core dumps, so an aborting or segfaulting
+command run under it crashes `timeout` too and triggers an Apport desktop
+popup. GNU `timeout` turns off its own core dumps first. Needs `~/.bin` on
+`PATH` ahead of `/usr/bin` (the `.bashrc` line above).
+
 ## Claude skills
 
 Custom [Claude Code](https://claude.ai/code) skills are tracked here under
