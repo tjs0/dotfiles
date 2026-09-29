@@ -78,6 +78,9 @@ fresh session must be able to resume from it alone.
   watch it fail, restore.
 - Commit messages use conventional prefixes (`feat:`, `fix:`, `test:`,
   `docs:`) with an optional scope (`fix(net):`).
+- Keep git history linear: no merge commits, ever. Integrate a branch,
+  including a parallel worktree's, by rebasing it onto its target and
+  fast-forwarding (`git merge --ff-only`), or by cherry-picking.
 - Wrap anything that can hang (headless Godot, `flutter test`, game
   binaries) in `timeout`.
 - Check exit codes, not just the tail of the output: `lint.sh | tail -1`
