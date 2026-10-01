@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Tests for agent-godot-guard in both hook protocols.
+set -uo pipefail
+here="$(dirname "$(readlink -f "$0")")"
+guard="$here/../.bin/agent-godot-guard"
+
+fail=0
+check() { if [ "$1" = "$2" ]; then echo "ok: $3"; else echo "FAIL: $3 (got '$1', want '$2')"; fail=1; fi; }
+
+# Prints the deny decision the guard returns for a command, or "pass" when it
+# prints nothing.
+decide() {
+  local out
+  out="$(jq -nc --arg c "$2" "$1" | "$guard")"
+  if [ -z "$out" ]; then echo pass; else jq -r "$3" <<<"$out"; fi
+}
+claude() { decide '{tool_name: "Bash", tool_input: {command: $c}}' "$1" '.hookSpecificOutput.permissionDecision'; }
+agy() { decide '{toolCall: {name: "run_command", args: {CommandLine: $c}}}' "$1" '.decision'; }
+
+for proto in claude agy; do
+  check "$($proto 'godot --path .')" "deny" "$proto: windowed launch denied"
+  check "$($proto 'timeout 60 godot --path .')" "deny" "$proto: windowed launch under timeout denied"
+  check "$($proto 'xvfb-run -a godot --path .')" "deny" "$proto: xvfb launch with audio denied"
+  check "$($proto 'godot --headless --path .')" "pass" "$proto: headless launch allowed"
+  check "$($proto 'xvfb-run -a godot --audio-driver Dummy')" "pass" "$proto: silent xvfb launch allowed"
+  check "$($proto 'godot --version')" "pass" "$proto: --version allowed"
+  check "$($proto 'ls -la')" "pass" "$proto: non-Godot command allowed"
+  check "$($proto $'cat > x.json <<\'EOF\'\n"godot-guard": 1\ngodot --path .\nEOF')" "pass" "$proto: heredoc body ignored"
+  check "$($proto $'cat > x <<EOF\nhi\nEOF\ngodot --path .')" "deny" "$proto: launch after heredoc denied"
+done
+
+exit "$fail"

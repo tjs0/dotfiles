@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Claude Code PreToolUse hook for Bash: keeps agent Godot runs silent and off-screen.
+"""PreToolUse hook for shell commands: keeps agent Godot runs silent and off-screen.
+
+Speaks two hook protocols. Claude Code and Codex send
+{"tool_input": {"command": ...}} and take a hookSpecificOutput deny.
+Antigravity sends {"toolCall": {"args": {"CommandLine": ...}}} and takes
+{"decision": "deny", "reason": ...}.
 
 Denies a Godot launch that would open a window on the real display or play
 audio. Allowed forms:
@@ -24,6 +29,7 @@ NICE_VALUE_OPTS = {"-n", "--adjustment"}
 SEPARATORS = {"&&", "||", ";", "|", "&", "|&", "(", ")", ";;"}
 ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 NOT_A_LAUNCH = {"--version", "--help", "-h"}
+HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
 
 FIX = ("Agent Godot runs must not open a window or play sound on the user's machine. "
        "Use `godot --headless ...` when nothing needs rendering; for screenshots or visual "
@@ -31,8 +37,16 @@ FIX = ("Agent Godot runs must not open a window or play sound on the user's mach
 
 
 def segments(command):
-    """Yields each simple command's tokens, split on shell operators and newlines."""
+    """Yields each simple command's tokens, split on shell operators and newlines.
+
+    Heredoc bodies are data, not commands, so they are skipped."""
+    pending = []
     for line in command.splitlines():
+        if pending:
+            if line.strip() == pending[0]:
+                pending.pop(0)
+            continue
+        pending = [m.group(2) for m in HEREDOC.finditer(line)]
         lexer = shlex.shlex(line, posix=True, punctuation_chars=True)
         lexer.whitespace_split = True
         try:
@@ -109,7 +123,11 @@ def main():
         event = json.load(sys.stdin)
     except ValueError:
         return 0
-    command = (event.get("tool_input") or {}).get("command") or ""
+    antigravity = "toolCall" in event
+    if antigravity:
+        command = ((event.get("toolCall") or {}).get("args") or {}).get("CommandLine") or ""
+    else:
+        command = (event.get("tool_input") or {}).get("command") or ""
     if "godot" not in command.lower():
         return 0
     for tokens in segments(command):
@@ -118,11 +136,15 @@ def main():
             continue
         why = problem(*found)
         if why:
-            json.dump({"hookSpecificOutput": {
-                "hookEventName": "PreToolUse",
-                "permissionDecision": "deny",
-                "permissionDecisionReason": f"Blocked `{' '.join(tokens)}`: {why}. {FIX}",
-            }}, sys.stdout)
+            reason = f"Blocked `{' '.join(tokens)}`: {why}. {FIX}"
+            if antigravity:
+                json.dump({"decision": "deny", "reason": reason}, sys.stdout)
+            else:
+                json.dump({"hookSpecificOutput": {
+                    "hookEventName": "PreToolUse",
+                    "permissionDecision": "deny",
+                    "permissionDecisionReason": reason,
+                }}, sys.stdout)
             return 0
     return 0
 

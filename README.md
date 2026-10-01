@@ -125,19 +125,40 @@ The `.tmux.conf` wiring lives in this repo. The Claude side lives in
   }
 ```
 
-## Claude Godot guard
+## Agent Godot guard
 
-`.bin/claude-godot-guard` is a `PreToolUse` hook on Bash that stops Claude from
-launching Godot on the real display or with audio, so agent screenshot and
-visual-check runs never pop up a window or play game music while you work. It
-denies any `godot` launch that is not either `--headless` or
-`xvfb-run ... godot --audio-driver Dummy ...`, and the denial tells Claude the
-right form. Xvfb alone hides the window but still plays sound; `--headless`
-implies the dummy audio driver. Scripts that launch Godot internally are not
-inspected. Wire it up in `~/.claude/settings.json`:
+`.bin/agent-godot-guard` is a `PreToolUse` hook on shell commands that stops an
+agent from launching Godot on the real display or with audio, so agent
+screenshot and visual-check runs never pop up a window or play game music
+while you work. It denies any `godot` launch that is not either `--headless` or
+`xvfb-run ... godot --audio-driver Dummy ...`, and the denial tells the agent
+the right form. Xvfb alone hides the window but still plays sound;
+`--headless` implies the dummy audio driver. Heredoc bodies and scripts that
+launch Godot internally are not inspected. `tests/agent-godot-guard-test.sh`
+covers both hook protocols.
+
+Claude Code and Codex share a hook protocol (`tool_input.command` in,
+`hookSpecificOutput.permissionDecision` out); Antigravity sends
+`toolCall.args.CommandLine` and takes `{"decision": "deny"}`. The script
+detects which one it got. Wire it up in each tool's machine-local config.
+
+`~/.claude/settings.json`:
 
 ```json
-    "PreToolUse": [ { "matcher": "Bash", "hooks": [ { "type": "command", "command": "$HOME/.bin/claude-godot-guard" } ] } ]
+    "PreToolUse": [ { "matcher": "Bash", "hooks": [ { "type": "command", "command": "$HOME/.bin/agent-godot-guard" } ] } ]
+```
+
+`~/.codex/hooks.json`, under `"hooks"`. Codex runs a new or changed hook only
+after you trust it in the TUI (`/hooks`):
+
+```json
+    "PreToolUse": [ { "matcher": "^Bash$", "hooks": [ { "type": "command", "command": "$HOME/.bin/agent-godot-guard", "timeout": 10 } ] } ]
+```
+
+`~/.gemini/config/hooks.json`, as a top-level named hook:
+
+```json
+  "godot-guard": { "PreToolUse": [ { "matcher": "run_command", "hooks": [ { "type": "command", "command": "~/.bin/agent-godot-guard", "timeout": 10 } ] } ] }
 ```
 
 ## timeout wrapper
