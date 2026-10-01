@@ -188,11 +188,6 @@ ln -s ~/dotfiles/agent-skills/<name> ~/.claude/skills/<name>
 
 Current skills:
 
-- `lemonade-image-gen` -- generate images locally via a running
-  [Lemonade Server](https://lemonade-server.ai/) (OpenAI-compatible image API at
-  `http://localhost:13305`, default model SD-Turbo). Ask for "an image of ..."
-  and it saves a PNG to the current directory. Requires the server to be
-  running (`lemonade-server serve`).
 - `afk` -- work autonomously without asking for input while I'm away. Logs
   to `~/.local/state/agent-afk-logs/`.
 - `handoff-save` -- reach a safe stopping point fast, commit finished work, and
