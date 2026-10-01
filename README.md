@@ -269,7 +269,18 @@ Antigravity, in `~/.gemini/antigravity-cli/settings.json`:
   "enableTerminalSandbox": true,
   "sandboxAllowNetwork": true,
   "agentMode": "accept-edits",
-  "permissions": { "ask": [ "command(git push)" ] }
+  "permissions": {
+    "ask": [ "command(git push)" ],
+    "allow": [
+      "command(git)",
+      "command(tools/run_tests.sh)",
+      "command(tools/lint.sh)",
+      "command(tools/sim.sh)",
+      "command(godot)",
+      "command(timeout)",
+      "command(xvfb-run)"
+    ]
+  }
 ```
 
 - `proceed-in-sandbox` auto-approves commands that run in the terminal
@@ -287,6 +298,13 @@ Antigravity, in `~/.gemini/antigravity-cli/settings.json`:
   `~/.cache`, `~/.npm`, `~/.cargo` and `~/.rustup` are writable.
 - Rules take the form `action(target)`, `command(...)` matches by prefix, and
   precedence is deny, then ask, then allow.
+- A `command(...)` allow rule runs the command outside the sandbox without
+  asking. `.git` is read-only in the sandbox, so without `command(git)` every commit, rebase or checkout asks for a bypass; the ask
+  rule still catches `git push`. Godot runs, including the cag test gate,
+  also ask for a bypass in the sandbox, so the Godot entry points and the
+  `timeout` and `xvfb-run` wrappers the project rules require are allowed.
+  Those two wrap any command, but the Godot guard hook still sees every
+  `run_command`.
 
 `agy -p "/config"` prints every effective setting, which catches a misspelled
 key. `agy -p` cannot prompt: anything that needs approval is denied, and
