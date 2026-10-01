@@ -11,22 +11,6 @@ pane="${1:-}"
 command -v tmux >/dev/null 2>&1 || exit 0
 
 get() { tmux show -p -t "$pane" -v "$1" 2>/dev/null; }
-ctx="$(get @claude_ctx)"
-five="$(get @claude_5h)";  reset5="$(get @claude_5h_reset)"
-seven="$(get @claude_7d)"; reset7="$(get @claude_7d_reset)"
-
-now="$(date +%s)"
-seg=()
-[ -n "$ctx" ] && seg+=("ctx ${ctx%.*}%")
-if [ -n "$five" ]; then
-  seg+=("5h ${five%.*}% ($(fmt_countdown "${reset5:-0}" "$now"))")
-fi
-if [ -n "$seven" ]; then
-  seg+=("7d ${seven%.*}% ($(fmt_countdown "${reset7:-0}" "$now"))")
-fi
-
-[ "${#seg[@]}" -eq 0 ] && exit 0
-out="${seg[0]}"
-for s in "${seg[@]:1}"; do out="$out │ $s"; done
-printf '%s' "$out"
+fmt_right "$(get @claude_ctx)" "$(get @claude_5h)" "$(get @claude_5h_reset)" \
+  "$(get @claude_7d)" "$(get @claude_7d_reset)" "$(date +%s)"
 exit 0

@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Herdr tab_bar_right command: the claude-tmux-right segment for the focused
+# pane, read from the metrics file claude-tmux-status writes inside Herdr.
+# Empty output for panes with no Claude metrics.
+set -uo pipefail
+here="$(dirname "$(readlink -f "$0")")"
+source "$here/claude-tmux-common.sh"
+pane="${HERDR_ACTIVE_PANE_ID:-}"
+[ -n "$pane" ] || exit 0
+f="$(herdr_metrics_file "$pane")"
+[ -r "$f" ] || exit 0
+mapfile -t m < "$f"
+fmt_right "${m[0]:-}" "${m[1]:-}" "${m[2]:-}" "${m[3]:-}" "${m[4]:-}" "$(date +%s)"
+exit 0

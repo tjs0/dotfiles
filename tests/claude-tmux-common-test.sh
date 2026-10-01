@@ -35,6 +35,30 @@ check "$(printf '%s' "$nolim" | extract_metrics)" "$(printf '42\n\n\n\n')" "no r
 one='{"context_window":{"used_percentage":7},"rate_limits":{"five_hour":{"used_percentage":3,"resets_at":111}}}'
 check "$(printf '%s' "$one" | extract_metrics)" "$(printf '7\n3\n111\n\n')" "partial rate_limits"
 
+# fmt_right CTX FIVE RESET5 SEVEN RESET7 NOW  (NOW fixed at 1000000)
+check "$(fmt_right 42.7 18 1011520 61 1345600 1000000)" "ctx 42% │ 5h 18% (3h12m) │ 7d 61% (4d)" "fmt_right full"
+check "$(fmt_right 42 '' '' '' '' 1000000)" "ctx 42%" "fmt_right ctx only"
+check "$(fmt_right '' 18 1002700 '' '' 1000000)" "5h 18% (45m)" "fmt_right 5h only"
+check "$(fmt_right '' '' '' '' '' 1000000)" "" "fmt_right nothing"
+
+# claude-herdr-right: renders the focused pane's metrics file; silent without one.
+cache="$(mktemp -d)"
+export XDG_CACHE_HOME="$cache"
+mkdir -p "$cache/claude-herdr"
+printf '%s\n' 42 '' '' '' '' > "$cache/claude-herdr/w1:p2"
+check "$(HERDR_ACTIVE_PANE_ID=w1:p2 "$here/../.bin/claude-herdr-right")" "ctx 42%" "herdr-right reads focused pane file"
+check "$(HERDR_ACTIVE_PANE_ID=w1:p3 "$here/../.bin/claude-herdr-right")" "" "herdr-right silent without file"
+
+# claude-tmux-status inside Herdr writes the file; state clear removes it.
+json='{"context_window":{"used_percentage":42},"rate_limits":{"five_hour":{"used_percentage":18,"resets_at":111}}}'
+line="$(printf '%s' "$json" | env -u TMUX_PANE HERDR_ENV=1 HERDR_PANE_ID=w2:p1 HERDR_BIN_PATH=/bin/true \
+  "$here/../.bin/claude-tmux-status")"
+check "$line" "ctx 42%  5h 18%" "status prints in-Claude line inside Herdr"
+check "$(cat "$cache/claude-herdr/w2:p1")" "$(printf '42\n18\n111\n\n')" "status writes herdr metrics file"
+env -u TMUX_PANE HERDR_PANE_ID=w2:p1 "$here/../.bin/claude-tmux-state" clear < /dev/null
+check "$(test -e "$cache/claude-herdr/w2:p1" && echo yes || echo no)" "no" "state clear removes herdr metrics file"
+rm -rf "$cache"; unset XDG_CACHE_HOME
+
 # tasks_dir_for: lift encoded project + session off a transcript_path
 uid="$(id -u)"
 check "$(tasks_dir_for /home/u/.claude/projects/-home-u-code-proj/abc123.jsonl)" \

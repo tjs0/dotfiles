@@ -25,6 +25,28 @@ fmt_countdown() {
   fi
 }
 
+# Render the status segment from raw metrics (any may be empty):
+#   fmt_right CTX FIVE RESET5 SEVEN RESET7 NOW
+#   -> "ctx 42% │ 5h 18% (3h12m) │ 7d 61% (4d)"
+# Each segment shows only when its percentage is present; all empty -> nothing.
+fmt_right() {
+  local ctx="$1" five="$2" reset5="$3" seven="$4" reset7="$5" now="$6"
+  local seg=() out s
+  [ -n "$ctx" ] && seg+=("ctx ${ctx%.*}%")
+  [ -n "$five" ] && seg+=("5h ${five%.*}% ($(fmt_countdown "${reset5:-0}" "$now"))")
+  [ -n "$seven" ] && seg+=("7d ${seven%.*}% ($(fmt_countdown "${reset7:-0}" "$now"))")
+  [ "${#seg[@]}" -eq 0 ] && return 0
+  out="${seg[0]}"
+  for s in "${seg[@]:1}"; do out="$out │ $s"; done
+  printf '%s' "$out"
+}
+
+# Per-pane metrics file for Herdr, which has no tmux-style pane options:
+# five lines (ctx / 5h / 5h_reset / 7d / 7d_reset), as extract_metrics prints.
+herdr_metrics_file() {
+  printf '%s/claude-herdr/%s' "${XDG_CACHE_HOME:-$HOME/.cache}" "$1"
+}
+
 # Background-task output dir for a Claude session, derived from a hook's
 # transcript_path. The /tmp task registry reuses the SAME encoded project name
 # as ~/.claude/projects, so we lift it straight off the transcript path instead

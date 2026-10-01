@@ -13,6 +13,13 @@ set -uo pipefail
 here="$(dirname "$(readlink -f "$0")")"
 source "$here/claude-tmux-common.sh"
 state="${1:-}"
+
+# Herdr reads Claude's state off the screen; only clean up the metrics file
+# claude-tmux-status writes there.
+if [ "$state" = "clear" ] && [ -n "${HERDR_PANE_ID:-}" ]; then
+  rm -f "$(herdr_metrics_file "$HERDR_PANE_ID")"
+fi
+
 pane="${TMUX_PANE:-}"
 [ -n "$pane" ] || exit 0
 command -v tmux >/dev/null 2>&1 || exit 0
