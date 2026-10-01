@@ -94,7 +94,6 @@ git-reparent() {
 alias ecp='nvim ~/.claude/settings.json'
 alias clp='claude plugin'
 alias clu='claude update'
-alias clus='npx skillfish update'
 
 # archives
 # unzip foo.zip
