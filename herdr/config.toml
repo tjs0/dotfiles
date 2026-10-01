@@ -19,6 +19,8 @@ next_workspace = "prefix+ctrl+n"
 previous_workspace = "prefix+ctrl+p"
 next_agent = "prefix+a"
 previous_agent = "prefix+shift+a"
+# alt+N jumps to agent row N; with priority sort, alt+1 is the most urgent
+focus_agent = "alt+1..9"
 # Navigate mode (prefix+w): j/k walk the workspace list; panes move to ctrl+
 navigate_workspace_up = "k"
 navigate_workspace_down = "j"
