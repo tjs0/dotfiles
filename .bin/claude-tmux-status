@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Claude Code statusLine command: prints the in-Claude status line AND mirrors
 # context/rate-limit metrics into tmux pane options for the tmux status-right,
-# or, inside Herdr, into a per-pane file for claude-herdr-right plus a $ctx
+# or, inside Herdr, into a per-pane file for herdr-tab-right plus a $ctx
 # sidebar token.
 set -uo pipefail
 here="$(dirname "$(readlink -f "$0")")"

@@ -41,6 +41,15 @@ description = "new worktree + claude"
 width = "60%"
 height = "30%"
 
+# Every agent's rate limits in one list; any key closes
+[[keys.command]]
+key = "prefix+u"
+type = "popup"
+command = "~/.bin/agent-limits watch"
+description = "agent rate limits"
+width = "60%"
+height = "30%"
+
 # Remove the focused worktree workspace; refuses if dirty, keeps the branch
 [[keys.command]]
 key = "prefix+shift+f"
@@ -81,10 +90,10 @@ description = "navigate right (vim/herdr)"
 prompt_new_tab_name = false
 # Agent panel as an attention queue: agents needing input sort first
 agent_panel_sort = "priority"
-# Claude context and rate limits for the focused pane (see claude-tmux-status)
+# Focused pane's agent: Claude context and rate limits, or Codex/agy rate limits
 tab_bar_right = [
   { type = "zoom" },
-  { type = "command", command = "~/.bin/claude-herdr-right", interval_seconds = 1, timeout_seconds = 2 },
+  { type = "command", command = "~/.bin/herdr-tab-right", interval_seconds = 1, timeout_seconds = 2 },
 ]
 
 [ui.sidebar.agents]

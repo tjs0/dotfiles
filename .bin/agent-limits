@@ -1,0 +1,116 @@
+#!/usr/bin/env bash
+# Account-wide rate limits for the coding agents, one rendered line per limit
+# group, in the claude-tmux-right segment format.
+#
+#   agent-limits codex   5h/7d from the newest Codex session log
+#   agent-limits agy     5h/weekly per agy model group, from `agy -p /usage`
+#   agent-limits claude  5h/7d from the newest Claude Herdr metrics file
+#   agent-limits all     every agent above, each line labeled
+#   agent-limits watch   `all`, redrawn every 5s until a key is pressed
+#
+# Codex writes rate_limits into its rollout JSONL on each turn, so its numbers
+# are only as fresh as the last Codex turn. agy answers `-p /usage` without an
+# agent turn or quota; the reply is cached for AGY_TTL seconds and refreshed in
+# the background so callers polling every second never block on it.
+set -uo pipefail
+here="$(dirname "$(readlink -f "$0")")"
+source "$here/claude-tmux-common.sh"
+
+AGY_TTL="${AGY_TTL:-60}"
+cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/agent-limits"
+now="$(date +%s)"
+
+# Newest rollout's last rate_limits as five lines: 5h / reset / 7d / reset / plan.
+codex_metrics() {
+  local root="${CODEX_HOME:-$HOME/.codex}/sessions" f
+  [ -d "$root" ] || return 0
+  f="$(find "$root" -name 'rollout-*.jsonl' -printf '%T@ %p\n' 2>/dev/null \
+    | sort -rn | head -1 | cut -d' ' -f2-)"
+  [ -n "$f" ] || return 0
+  tac "$f" | grep -m1 '"rate_limits":{' | jq -r '.payload.rate_limits |
+    (.primary.used_percent // ""), (.primary.resets_at // ""),
+    (.secondary.used_percent // ""), (.secondary.resets_at // "")' 2>/dev/null
+}
+
+# agy /usage JSON on stdin -> per group five lines:
+#   label / 5h used% / 5h reset epoch / weekly used% / weekly reset epoch
+# Label: "Claude and GPT models" -> "claude/gpt". Used = 100 - remaining.
+agy_metrics_from_json() {
+  jq -r '
+    def used: if . == null then "" else ((1 - .remaining_fraction) * 100 | round) end;
+    def epoch: if . == null then "" else (.reset_time | sub("\\.[0-9]+"; "") | fromdateiso8601) end;
+    .command.data.groups[] |
+    (.buckets | map({key: .window, value: .}) | from_entries) as $b |
+    (.name | ascii_downcase | sub(" models$"; "") | gsub(" and "; "/")),
+    ($b["5h"] | used), ($b["5h"] | epoch),
+    ($b.weekly | used), ($b.weekly | epoch)'
+}
+
+# Kick off a background `agy -p /usage` into the cache when it is stale.
+agy_refresh() {
+  local f="$cache_dir/agy.json" agy mtime
+  mtime="$(stat -c %Y "$f" 2>/dev/null || echo 0)"
+  [ $(( now - mtime )) -ge "$AGY_TTL" ] || return 0
+  agy="${AGY_BIN:-$(command -v agy || echo "$HOME/.local/bin/agy")}"
+  [ -x "$agy" ] || return 0
+  mkdir -p "$cache_dir"
+  (
+    flock -n 9 || exit 0
+    cd "$HOME" || exit 0
+    timeout 30 "$agy" -p /usage --output-format json > "$f.tmp" 2>/dev/null \
+      && jq -e '.command.data.groups' "$f.tmp" >/dev/null 2>&1 \
+      && mv -f "$f.tmp" "$f"
+    rm -f "$f.tmp"
+  ) 9> "$cache_dir/agy.lock" >/dev/null 2>&1 &
+}
+
+# Newest Claude metrics file's 5h/7d (lines 2-5 of the five-line file).
+claude_metrics() {
+  local dir="${XDG_CACHE_HOME:-$HOME/.cache}/claude-herdr" f
+  f="$(ls -t "$dir"/* 2>/dev/null | head -1)"
+  [ -n "$f" ] && tail -n +2 "$f"
+}
+
+# LABEL padded to $pad columns for the aligned `all` list; no label, no prefix.
+pad=0
+render() {  # [LABEL] FIVE RESET5 SEVEN RESET7
+  local label="$1" line
+  line="$(fmt_right '' "$2" "$3" "$4" "$5" "$now")"
+  [ -n "$line" ] || return 0
+  if [ -n "$label" ]; then printf '%-*s %s\n' "$pad" "$label" "$line"; else printf '%s\n' "$line"; fi
+}
+
+show_codex() {
+  local m; mapfile -t m < <(codex_metrics)
+  render "${1:+codex}" "${m[0]:-}" "${m[1]:-}" "${m[2]:-}" "${m[3]:-}"
+}
+
+show_agy() {
+  agy_refresh
+  local f="$cache_dir/agy.json" m i
+  [ -r "$f" ] || return 0
+  mapfile -t m < <(agy_metrics_from_json < "$f" 2>/dev/null)
+  for (( i = 0; i + 4 < ${#m[@]}; i += 5 )); do
+    render "${1:+agy }${m[i]}" "${m[i+1]}" "${m[i+2]}" "${m[i+3]}" "${m[i+4]}"
+  done
+}
+
+show_claude() {
+  local m; mapfile -t m < <(claude_metrics)
+  render "${1:+claude}" "${m[0]:-}" "${m[1]:-}" "${m[2]:-}" "${m[3]:-}"
+}
+
+case "${1:-all}" in
+  codex)  show_codex ;;
+  agy)    show_agy ;;
+  claude) show_claude ;;
+  all)    pad=15; show_claude label; show_codex label; show_agy label ;;
+  watch)
+    while :; do
+      out="$("$0" all)"
+      printf '\033[H\033[2J%s\n\n(any key closes)' "${out:-no limits recorded yet}"
+      read -rsn1 -t 5 && break
+    done ;;
+  *) echo "usage: agent-limits [codex|agy|claude|all|watch]" >&2; exit 2 ;;
+esac
+exit 0

@@ -20,6 +20,9 @@
   `herdr-claude-manifest`.
 - `tests/wt-suggest-name-test.sh` expects `claude-1` names; `wt-suggest-name`
   suggests `c1`. Update the test.
+- Agent rate limits as a sidebar section instead of the `prefix+u` popup:
+  Herdr has no custom sidebar section; ask upstream for one (or a
+  command-backed sidebar footer).
 - Decide whether to retire the tmux fallback once Herdr has had a fair run.
 - tmux fallback ideas, low priority while Herdr is primary: split the yellow
   ball into blocked (`Notification`) vs. done-unread (`Stop`); an fzf picker

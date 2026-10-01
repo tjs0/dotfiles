@@ -370,7 +370,25 @@ stays a screen rule.
 
 Context and rate limits carry over through `claude-tmux-status`. Inside Herdr
 it writes the pane's metrics to `~/.cache/claude-herdr/<pane-id>` and reports a
-`$ctx` pane token. `claude-herdr-right` renders the focused pane's file in
+`$ctx` pane token. `herdr-tab-right` renders the focused pane's file in
 `tab_bar_right`, and each Claude row in the agent sidebar shows its own ctx.
 The `SessionEnd` hook's `claude-tmux-state clear` removes the file. The other
 tmux hooks do nothing outside tmux, so the Claude settings serve both.
+
+### Agent rate limits in Herdr
+
+`agent-limits` prints each agent's account-wide 5h and weekly usage. On a Codex
+or agy pane, `herdr-tab-right` shows that agent's limits in the tab bar, and
+`prefix+u` opens a popup listing Claude, Codex and both agy model groups.
+
+- Codex writes `rate_limits` into each session's rollout JSONL under
+  `~/.codex/sessions` on every turn, so its numbers are as fresh as the last
+  Codex turn.
+- agy answers `agy -p /usage --output-format json` without an agent turn or
+  quota spend. `agent-limits` caches the reply in
+  `~/.cache/agent-limits/agy.json` and refreshes it in the background once it
+  is a minute old, so the once-a-second tab bar never waits on agy.
+- Claude's line comes from the newest `~/.cache/claude-herdr` metrics file.
+
+A window whose reset time has passed shows `0%`. `tests/agent-limits-test.sh`
+covers the parsing and the tab-bar dispatch.
