@@ -95,8 +95,6 @@ alias ecp='nvim ~/.claude/settings.json'
 alias clp='claude plugin'
 alias clu='claude update'
 alias clus='npx skillfish update'
-# https://github.com/gididaf/sprite-forge\
-# curl -fsSL https://raw.githubusercontent.com/gididaf/sprite-forge/main/install.sh | bash
 
 # archives
 # unzip foo.zip
