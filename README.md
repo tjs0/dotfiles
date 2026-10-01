@@ -199,7 +199,7 @@ The prefix is `C-Space`, as in tmux. `prefix+?` lists every binding live.
 | `prefix P` / `prefix N` swap window | `alt+shift+left` / `alt+shift+right` |
 | `prefix "` / `prefix %` split | `prefix+minus` (below) / `prefix+v` (right) |
 | `prefix c` new window | `prefix+c` new tab |
-| `prefix s` session tree | `prefix+w` workspace picker, or `prefix+g` to go to any pane (`b`/`w`/`i`/`d` filter blocked/working/idle/done) |
+| `prefix s` session tree | `prefix+w` navigate mode (`j`/`k` move through workspaces, `ctrl+h/j/k/l` between panes), or `prefix+g` to go to any pane (`b`/`w`/`i`/`d` filter blocked/working/idle/done) |
 | vim-tmux-navigator `C-h/j/k/l` | `prefix+h/j/k/l`, with no vim pass-through |
 | `prefix f` / `prefix g` worktrees | `prefix+f` / `prefix+shift+f`, see below |
 | tmux-jump | none; copy-mode `/` search is closest |

@@ -13,6 +13,13 @@ cycle_pane_next = ""
 # tmux: P/N swap-window (repeatable); direct chords stand in for repeat-time
 move_tab_previous = "alt+shift+left"
 move_tab_next = "alt+shift+right"
+# Navigate mode (prefix+w): j/k walk the workspace list; panes move to ctrl+
+navigate_workspace_up = "k"
+navigate_workspace_down = "j"
+navigate_pane_up = "ctrl+k"
+navigate_pane_down = "ctrl+j"
+navigate_pane_left = "ctrl+h"
+navigate_pane_right = "ctrl+l"
 # Herdr's own worktree creation uses [worktrees] directory, a global root.
 # prefix+f below keeps checkouts repo-local in .worktrees/ instead.
 new_worktree = ""
