@@ -1,0 +1,53 @@
+# Herdr config. Symlinked to ~/.config/herdr/config.toml; see README "Herdr".
+# Full defaults: herdr --default-config. Validate: herdr config check.
+
+onboarding = false
+
+[keys]
+prefix = "ctrl+space"
+# Copy mode stays prefix+[: pressing the prefix twice is reserved for sending
+# a literal prefix key, so tmux's C-Space C-Space binding can't carry over.
+# tmux: l last-window / L last-session; last_pane spans tabs and workspaces
+last_pane = "prefix+tab"
+cycle_pane_next = ""
+# tmux: P/N swap-window (repeatable); direct chords stand in for repeat-time
+move_tab_previous = "alt+shift+left"
+move_tab_next = "alt+shift+right"
+# Herdr's own worktree creation uses [worktrees] directory, a global root.
+# prefix+f below keeps checkouts repo-local in .worktrees/ instead.
+new_worktree = ""
+
+# Worktree in <repo>/.worktrees/<name> off the current commit, running claude
+[[keys.command]]
+key = "prefix+f"
+type = "popup"
+command = "~/.bin/herdr-wt-new"
+description = "new worktree + claude"
+width = "60%"
+height = "30%"
+
+# Remove the focused worktree workspace; refuses if dirty, keeps the branch
+[[keys.command]]
+key = "prefix+shift+f"
+type = "popup"
+command = "~/.bin/herdr-wt-clean"
+description = "remove worktree"
+width = "60%"
+height = "30%"
+
+[ui]
+prompt_new_tab_name = false
+# Claude context and rate limits for the focused pane (see claude-tmux-status)
+tab_bar_right = [
+  { type = "zoom" },
+  { type = "command", command = "~/.bin/claude-herdr-right", interval_seconds = 1, timeout_seconds = 2 },
+]
+
+[ui.sidebar.agents]
+rows = [["state_icon", "machine", "workspace", "tab"], ["agent"]]
+
+[ui.sidebar.agents.rows_by_agent]
+claude = [["state_icon", "machine", "workspace", "tab"], ["agent", "$ctx"]]
+
+[ui.toast]
+delivery = "system"
