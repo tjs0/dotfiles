@@ -3,10 +3,9 @@
 - Codex/Antigravity parity, steps that need me: trust the Godot guard in
   Codex (`/hooks` in the TUI); apply the permission settings from the README's
   Codex and Antigravity section.
-- Antigravity's Superpowers bootstrap hook never runs: the plugin ships a
-  Claude-format `hooks.json` and agy logs "command hook must specify
-  'command'". Skills still load. Try `agy plugin install
-  https://github.com/obra/superpowers` again, else report upstream.
+- When obra/superpowers#2247 is fixed upstream, drop
+  `.bin/agy-superpowers-bootstrap`, its test, README section and
+  `hooks.json` entry, or agy gets the bootstrap twice.
 - Confirm what `toolPermission: "proceed-in-sandbox"` does in agy (sandbox
   scope, network) before relying on it.
 

@@ -213,6 +213,22 @@ marketplace, `/plugins` in the Codex TUI, and
 marketplace plugins only in the interactive TUI; `codex exec` sees the
 `~/.codex/skills/` skills but not plugin skills.
 
+Antigravity loads the plugin's skills but not its bootstrap: agy rejects the
+plugin's Claude-format `hooks.json` ("command hook must specify 'command'",
+obra/superpowers#2247) and has no `SessionStart` event. Until upstream fixes
+that, `.bin/agy-superpowers-bootstrap` stands in for it as a `PreInvocation`
+hook. On a conversation's first invocation it injects the installed
+`using-superpowers` skill and its `references/antigravity-tools.md` as a
+`userMessage` step, then records the conversation id under
+`~/.local/state/agy-superpowers-bootstrap/` and injects nothing after. It has
+to be `userMessage`: a long `ephemeralMessage` drops out of later turns.
+`tests/agy-superpowers-bootstrap-test.sh` covers it. In
+`~/.gemini/config/hooks.json`:
+
+```json
+  "superpowers-bootstrap": { "PreInvocation": [ { "type": "command", "command": "~/.bin/agy-superpowers-bootstrap", "timeout": 10 } ] }
+```
+
 ## Agent global instructions
 
 `agents/AGENTS.md` holds the user-level instructions shared by Claude Code,

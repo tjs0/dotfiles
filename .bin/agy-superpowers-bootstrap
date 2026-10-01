@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+"""Antigravity PreInvocation hook: injects the superpowers bootstrap once per conversation.
+
+Stands in for the superpowers plugin's SessionStart hook, which agy cannot
+load (obra/superpowers#2247): agy has no SessionStart event and rejects the
+plugin's hooks.json. On the first invocation of each conversation this emits
+the installed using-superpowers skill plus its Antigravity tool mapping as a
+userMessage step. Later invocations get {}. A userMessage stays in the prompt
+for later turns; an ephemeralMessage of this size does not, so injecting once
+needs userMessage. Any failure also emits {}, so the hook never blocks agy.
+
+Reads the skill from the installed plugin on every injection, so plugin
+updates flow through. One state file per conversation id records that the
+bootstrap went in; files older than PRUNE_DAYS are removed.
+"""
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+PLUGIN_ROOT = Path(os.environ.get(
+    "AGY_SUPERPOWERS_ROOT", Path.home() / ".gemini/config/plugins/superpowers"))
+STATE_DIR = Path(os.environ.get(
+    "XDG_STATE_HOME", Path.home() / ".local/state")) / "agy-superpowers-bootstrap"
+PRUNE_DAYS = 30
+
+
+def bootstrap():
+    skill = PLUGIN_ROOT / "skills/using-superpowers"
+    body = (skill / "SKILL.md").read_text()
+    tools = (skill / "references/antigravity-tools.md").read_text()
+    return ("<EXTREMELY_IMPORTANT>\nYou have superpowers.\n\n"
+            "**Below is the full content of your 'superpowers:using-superpowers' skill - "
+            "your introduction to using skills - followed by its Antigravity tool mapping:**\n\n"
+            f"{body}\n\n{tools}\n</EXTREMELY_IMPORTANT>")
+
+
+def prune():
+    cutoff = time.time() - PRUNE_DAYS * 86400
+    for f in STATE_DIR.iterdir():
+        if f.stat().st_mtime < cutoff:
+            f.unlink(missing_ok=True)
+
+
+def main():
+    conversation = json.load(sys.stdin).get("conversationId")
+    if not isinstance(conversation, str) or not conversation or "/" in conversation:
+        return {}
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    marker = STATE_DIR / conversation
+    if marker.exists():
+        return {}
+    message = bootstrap()
+    marker.touch()
+    prune()
+    return {"injectSteps": [{"userMessage": message}]}
+
+
+if __name__ == "__main__":
+    try:
+        out = main()
+    except Exception:
+        out = {}
+    print(json.dumps(out))
