@@ -18,7 +18,7 @@ alias ssp='source ~/.sp'
 alias ekp='nvim ~/.kp'
 alias skp='source ~/.kp'
 
-alias evp='vim ~/.vimrc'
+alias evp='nvim ~/.vimrc'
 alias enp='nvim ~/dotfiles/nvim/init.lua'
 
 alias etp='nvim ~/.tmux.conf'
