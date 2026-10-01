@@ -1,5 +1,5 @@
 ```
-sudo apt install tmux vim fzf ripgrep git gh
+sudo apt install tmux vim fzf ripgrep git gh jq
 gh auth login
 
 cd ~
@@ -227,12 +227,33 @@ The prefix is `C-Space`, as in tmux. `prefix+?` lists every binding live.
 | `prefix "` / `prefix %` split | `prefix+minus` (below) / `prefix+v` (right) |
 | `prefix c` new window | `prefix+c` new tab |
 | `prefix s` session tree | `prefix+w` navigate mode (`j`/`k` move through workspaces, `ctrl+h/j/k/l` between panes), or `prefix+g` to go to any pane (`b`/`w`/`i`/`d` filter blocked/working/idle/done) |
-| vim-tmux-navigator `C-h/j/k/l` | `prefix+h/j/k/l`, with no vim pass-through |
+| vim-tmux-navigator `C-h/j/k/l` | `C-h/j/k/l` via vim-herdr-navigation, see below; `prefix+h/j/k/l` also moves between panes |
 | `prefix f` / `prefix g` worktrees | `prefix+f` / `prefix+shift+f`, see below |
 | tmux-jump | none; copy-mode `/` search is closest |
 | tmux-yank | built in: copy mode and mouse selection copy to the clipboard |
 
 `prefix+s` opens Herdr's settings and `prefix+q` detaches.
+
+### Herdr navigation
+
+[vim-herdr-navigation](https://github.com/paulbkim-dev/vim-herdr-navigation)
+is vim-tmux-navigator for Herdr. `C-h/j/k/l` moves between Herdr panes; when
+the focused pane runs Vim or Neovim, the key goes to the editor instead, which
+moves between its splits and crosses into the neighboring Herdr pane at an
+edge. Install the plugin pinned (`--ref` takes a full commit hash, not a short
+one):
+
+```
+herdr plugin install paulbkim-dev/vim-herdr-navigation --ref 79679dacc791f70fc34de8b29a3cf9706c0f5b2f -y
+```
+
+`herdr/config.toml` binds the keys to its actions. The Neovim side is vendored
+as `nvim/after/plugin/herdr-nav.lua` at the same commit; bump both together.
+It falls back to vim-tmux-navigator inside tmux. Plain Vim gets no Herdr
+crossing.
+
+In non-editor panes the bindings shadow the shell's `C-l` (clear) and `C-k`
+(kill line), as vim-tmux-navigator does in tmux.
 
 ### Worktrees in Herdr
 

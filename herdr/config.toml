@@ -42,6 +42,33 @@ description = "remove worktree"
 width = "60%"
 height = "30%"
 
+# vim-tmux-navigator for herdr: ctrl+h/j/k/l moves between panes, or between
+# Vim splits when Vim has focus (crossing out at an edge). Plugin install and
+# the editor side: see README "Herdr navigation".
+[[keys.command]]
+key = "ctrl+h"
+type = "plugin_action"
+command = "vim-herdr-navigation.left"
+description = "navigate left (vim/herdr)"
+
+[[keys.command]]
+key = "ctrl+j"
+type = "plugin_action"
+command = "vim-herdr-navigation.down"
+description = "navigate down (vim/herdr)"
+
+[[keys.command]]
+key = "ctrl+k"
+type = "plugin_action"
+command = "vim-herdr-navigation.up"
+description = "navigate up (vim/herdr)"
+
+[[keys.command]]
+key = "ctrl+l"
+type = "plugin_action"
+command = "vim-herdr-navigation.right"
+description = "navigate right (vim/herdr)"
+
 [ui]
 prompt_new_tab_name = false
 # Claude context and rate limits for the focused pane (see claude-tmux-status)
