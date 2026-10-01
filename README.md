@@ -31,9 +31,12 @@ for f in ~/dotfiles/claude-commands/*.md; do
 done
 ```
 
-Symlink the global Claude instructions (see [Claude global instructions](#claude-global-instructions)):
+Symlink the global agent instructions (see [Agent global instructions](#agent-global-instructions)):
 ```
 ln -s ~/dotfiles/claude-config/CLAUDE.md ~/.claude/CLAUDE.md
+ln -s ~/dotfiles/agents/AGENTS.md ~/.codex/AGENTS.md
+mkdir -p ~/.gemini/config
+ln -s ~/dotfiles/agents/AGENTS.md ~/.gemini/config/AGENTS.md
 ```
 
 Add to end of .bashrc
@@ -193,11 +196,14 @@ Current commands:
 - `/handoff-resume` -- after a restart, find the newest handoff for the current
   directory, check it against git, and continue from its next step.
 
-## Claude global instructions
+## Agent global instructions
 
-`claude-config/CLAUDE.md` holds the user-level instructions Claude Code loads in
-every project. It is symlinked to `~/.claude/CLAUDE.md` with the command in the
-setup block above.
+`agents/AGENTS.md` holds the user-level instructions shared by Claude Code,
+Codex, and Antigravity (`agy`). Codex reads `~/.codex/AGENTS.md` and
+Antigravity reads `~/.gemini/config/AGENTS.md`; both are symlinks to it.
+`claude-config/CLAUDE.md`, symlinked to `~/.claude/CLAUDE.md`, imports it with
+`@~/dotfiles/agents/AGENTS.md` and adds the Claude-only rules. Put a rule in
+`AGENTS.md` unless it names a Claude-only feature.
 
 
 ## Herdr
