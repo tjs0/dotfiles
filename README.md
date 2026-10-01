@@ -15,11 +15,14 @@ ln -s ~/dotfiles/.gitignore_global .gitignore_global
 ./dotfiles/vim_plugin_setup.sh
 ```
 
-Symlink the Claude skills (see [Claude skills](#claude-skills) for details):
+Symlink the agent skills into Claude Code, Codex, and Antigravity (see
+[Agent skills](#agent-skills) for details):
 ```
-mkdir -p ~/.claude/skills
-for d in ~/dotfiles/claude-skills/*/; do
-  ln -s "$d" ~/.claude/skills/"$(basename "$d")"
+for root in ~/.claude/skills ~/.codex/skills ~/.gemini/config/skills; do
+  mkdir -p "$root"
+  for d in ~/dotfiles/agent-skills/*/; do
+    ln -s "$d" "$root/$(basename "$d")"
+  done
 done
 ```
 
@@ -154,26 +157,35 @@ command run under it crashes `timeout` too and triggers an Apport desktop
 popup. GNU `timeout` turns off its own core dumps first. Needs `~/.bin` on
 `PATH` ahead of `/usr/bin` (the `.bashrc` line above).
 
-## Claude skills
+## Agent skills
 
-Custom [Claude Code](https://claude.ai/code) skills are tracked here under
-`claude-skills/`, one directory per skill (each with a `SKILL.md`). Claude Code
-discovers skills from `~/.claude/skills/`, so each one is symlinked into place
-rather than copied — edit it here, and the change is live immediately.
+Custom skills are tracked here under `agent-skills/`, one directory per skill
+(each with a `SKILL.md`). Claude Code, Codex, and Antigravity share the
+`SKILL.md` format and discover skills from `~/.claude/skills/`,
+`~/.codex/skills/`, and `~/.gemini/config/skills/` respectively, so each skill
+is symlinked into all three rather than copied: edit it here, and the change
+is live immediately. Keep skill text tool-neutral (no Claude-only tool names
+or paths) so it reads right in every agent.
 
 Symlink them all with the loop in the setup block above, or one at a time:
 
 ```
-ln -s ~/dotfiles/claude-skills/<name> ~/.claude/skills/<name>
+ln -s ~/dotfiles/agent-skills/<name> ~/.claude/skills/<name>
 ```
 
 Current skills:
 
-- `lemonade-image-gen` — generate images locally via a running
+- `lemonade-image-gen` -- generate images locally via a running
   [Lemonade Server](https://lemonade-server.ai/) (OpenAI-compatible image API at
-  `http://localhost:13305`, default model SD-Turbo). Ask Claude to "generate an
-  image of …" and it saves a PNG to the current directory. Requires the server
-  to be running (`lemonade-server serve`).
+  `http://localhost:13305`, default model SD-Turbo). Ask for "an image of ..."
+  and it saves a PNG to the current directory. Requires the server to be
+  running (`lemonade-server serve`).
+
+Superpowers comes from each tool's own plugin system: the Claude plugin
+marketplace, `/plugins` in the Codex TUI, and
+`agy plugin install https://github.com/obra/superpowers`. Codex loads
+marketplace plugins only in the interactive TUI; `codex exec` sees the
+`~/.codex/skills/` skills but not plugin skills.
 
 ## Claude commands
 
