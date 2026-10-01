@@ -1,0 +1,15 @@
+# Rules appended to Herdr's Claude detection manifest by herdr-claude-manifest.
+# See README "Claude status in Herdr".
+
+# A turn that ends with background shells still running is not done: Claude
+# resumes it when they finish. The footer counts live shells ("· 1 shell",
+# "· 2 shells · ← for agents"); unlike the "still running" note on the
+# turn-summary line, the counter clears when the shells exit. Outranks
+# live_prompt_box (950).
+[[rules]]
+id = "background_shell_working"
+state = "working"
+priority = 965
+region = "bottom_non_empty_lines(2)"
+visible_working = true
+line_regex = ['·\s+[1-9]\d*\s+shells?(?:\s|$)']

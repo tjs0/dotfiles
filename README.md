@@ -288,6 +288,7 @@ is symlinked into place:
 mkdir -p ~/.config/herdr
 ln -s ~/dotfiles/herdr/config.toml ~/.config/herdr/config.toml
 herdr integration install claude
+~/.bin/herdr-claude-manifest
 ```
 
 Validate edits with `herdr config check` and apply them with `prefix+shift+r`
@@ -355,9 +356,20 @@ The sidebar shows each agent as blocked, working, done, or idle, rolls that up
 to tabs and workspaces, and keeps done visible until the pane is viewed. That
 covers what `claude-tmux-balls` and the read-latch do in tmux. Herdr reads
 Claude's state off the screen; the `claude` integration only adds session
-restore after a server restart. So the background-task refinement above does
-not apply here: a turn that ends with background tasks still running shows as
-done.
+restore after a server restart.
+
+A turn that ends with background shells still running stays working, as in
+tmux. Herdr's Claude manifest has no rule for that, so
+`herdr/claude-detection-extra.toml` adds one that reads the footer's live shell
+count. A local override replaces the whole manifest, so `herdr-claude-manifest`
+builds `~/.config/herdr/agent-detection/claude.toml` from the cached remote
+manifest plus those rules and reloads the server. Rerun it when
+`herdr server agent-manifests` shows a remote version newer than the active
+override. `tests/herdr-claude-manifest-test.sh` checks the build and, against
+the live server, the rule. Check a pane with `herdr agent explain <pane>`.
+Reporting state from Claude's hooks (`herdr pane report-agent`) would replace
+screen detection outright, losing Herdr's blocked-prompt rules, so the fix
+stays a screen rule.
 
 Context and rate limits carry over through `claude-tmux-status`. Inside Herdr
 it writes the pane's metrics to `~/.cache/claude-herdr/<pane-id>` and reports a

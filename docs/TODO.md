@@ -15,12 +15,9 @@
   a fair run. Until then, Vim in a Herdr pane can't cross out at a split edge;
   sourcing the plugin's `editor/vim.vim` would fix that if it matters.
 
-- Herdr shows a Claude turn that ends with background tasks still running as
-  done. If that pulls attention for nothing in practice, report state from
-  Claude's hooks with `herdr pane report-agent --source custom:...`, which
-  takes over from screen detection. Open questions: whether reporting as agent
-  `claude` conflicts with the `herdr:claude` integration, and filtering the
-  `Notification` hook to permission prompts so idle nags don't read as blocked.
+- Propose `background_shell_working` (`herdr/claude-detection-extra.toml`)
+  upstream to Herdr's Claude manifest, then drop the local override and
+  `herdr-claude-manifest`.
 - `tests/wt-suggest-name-test.sh` expects `claude-1` names; `wt-suggest-name`
   suggests `c1`. Update the test.
 - Decide whether to retire the tmux fallback once Herdr has had a fair run.
