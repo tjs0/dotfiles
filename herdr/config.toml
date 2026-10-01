@@ -93,3 +93,7 @@ claude = [["state_icon", "machine", "workspace", "tab"], ["agent", "$ctx"]]
 
 [ui.toast]
 delivery = "system"
+
+[theme]
+name = "catppuccin"
+auto_switch = false
