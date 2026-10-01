@@ -1,5 +1,11 @@
 # TODO
 
+- Neovim LSP and treesitter: `vim.lsp.config`/`vim.lsp.enable` per server
+  (rust-analyzer first), plus treesitter highlighting.
+- Retire `.vimrc`, `~/.vim/pack` and `vim_plugin_setup.sh` once Neovim has had
+  a fair run. Until then, Vim in a Herdr pane can't cross out at a split edge;
+  sourcing the plugin's `editor/vim.vim` would fix that if it matters.
+
 - Herdr shows a Claude turn that ends with background tasks still running as
   done. If that pulls attention for nothing in practice, report state from
   Claude's hooks with `herdr pane report-agent --source custom:...`, which

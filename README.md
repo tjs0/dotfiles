@@ -42,8 +42,35 @@ source ~/.sp
 export PATH="$HOME/.bin:$PATH"
 ```
 
-Set up Herdr as in [Herdr](#herdr). Open items and what's next live in
-`docs/TODO.md`.
+Set up Neovim as in [Neovim](#neovim) and Herdr as in [Herdr](#herdr). Open
+items and what's next live in `docs/TODO.md`.
+
+## Neovim
+
+Neovim is the primary editor (`EDITOR`, `v`); `.vimrc` stays as a fallback.
+`nvim/` is the whole config directory, symlinked into place. Install the
+release AppImage, since `vim.pack` needs Neovim 0.12 and apt ships 0.11:
+
+```
+curl -fLo ~/tool/nvim.appimage https://github.com/neovim/neovim/releases/download/v0.12.5/nvim-linux-x86_64.appimage
+chmod +x ~/tool/nvim.appimage
+ln -s ~/tool/nvim.appimage ~/.local/bin/nvim
+ln -s ~/dotfiles/nvim ~/.config/nvim
+```
+
+The first `nvim` start installs the plugins at the revisions in
+`nvim/nvim-pack-lock.json`. Update them with `:lua vim.pack.update()`, review,
+`:write` to apply, and commit the lockfile.
+
+Coming from `.vimrc`: Neovim's defaults cover vim-sensible, nerdcommenter
+(`gc`, `gcc`), most of vim-unimpaired (`[q ]q`, `[b ]b`, `[<Space>`), and the
+visual `*` / `#` search. Undo history lives in `~/.local/state/nvim/undo/`.
+nvim-tree replaces NERDTree (`<Leader>nt`, `<Leader>nf`), fzf-lua replaces
+fzf.vim (`<C-p>`), and rust.vim is dropped for Neovim's bundled Rust
+filetype support. With no Nerd Font installed, plugin icons are off.
+
+`<C-h/j/k/l>` moves between splits and across into Herdr panes; see
+[Herdr navigation](#herdr-navigation).
 
 ## Worktree shortcuts
 

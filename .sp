@@ -8,22 +8,23 @@
 set -o vi
 bind -m vi-insert  '"\C-l": clear-screen'
 bind -m vi-command '"\C-l": clear-screen'
-export EDITOR=vim
-export VISUAL=vim
+export EDITOR=nvim
+export VISUAL=nvim
 # sudo update-alternatives --set editor /usr/bin/vim.basic
 
-alias esp='vim ~/.sp'
+alias esp='nvim ~/.sp'
 alias ssp='source ~/.sp'
 
-alias ekp='vim ~/.kp'
+alias ekp='nvim ~/.kp'
 alias skp='source ~/.kp'
 
 alias evp='vim ~/.vimrc'
+alias enp='nvim ~/dotfiles/nvim/init.lua'
 
-alias etp='vim ~/.tmux.conf'
+alias etp='nvim ~/.tmux.conf'
 alias stp='tmux source ~/.tmux.conf'
 
-alias v='vim'
+alias v='nvim'
 alias u='cd ..'
 alias uu='cd ../..'
 alias uuu='cd ../../..'
@@ -90,7 +91,7 @@ git-reparent() {
 }
 
 # claude
-alias ecp='vim ~/.claude/settings.json'
+alias ecp='nvim ~/.claude/settings.json'
 alias clp='claude plugin'
 alias clu='claude update'
 alias clus='npx skillfish update'
