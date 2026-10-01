@@ -1,13 +1,15 @@
 # TODO
 
-- Codex/Antigravity parity, steps that need me: trust the Godot guard in
-  Codex (`/hooks` in the TUI); apply the permission settings from the README's
-  Codex and Antigravity section.
+- Codex parity, steps that need me: trust the Godot guard (`/hooks` in the
+  TUI); apply the permission settings from the README's Codex and Antigravity
+  section.
+- Confirm agy's sandbox mounts the workspace writable under
+  `agentMode: "accept-edits"` (`echo hi > sbx.txt` runs with no prompt). If it
+  stays read-only, the README's agy permissions note is wrong and prompt-free
+  writes need `toolPermission: "always-proceed"`, which drops the sandbox.
 - When obra/superpowers#2247 is fixed upstream, drop
   `.bin/agy-superpowers-rules`, its test, README section and the generated
   `superpowers-bootstrap` plugin, or agy gets the bootstrap twice.
-- Confirm what `toolPermission: "proceed-in-sandbox"` does in agy (sandbox
-  scope, network) before relying on it.
 
 - Neovim LSP and treesitter: `vim.lsp.config`/`vim.lsp.enable` per server
   (rust-analyzer first), plus treesitter highlighting.

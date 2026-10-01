@@ -262,17 +262,35 @@ sandbox_mode = "workspace-write"
 approvals_reviewer = "auto_review"
 ```
 
-Antigravity, in `~/.gemini/antigravity-cli/settings.json`. Rules take the form
-`action(target)` and `command(...)` matches by prefix; precedence is deny,
-then ask, then allow:
+Antigravity, in `~/.gemini/antigravity-cli/settings.json`:
 
 ```json
   "toolPermission": "proceed-in-sandbox",
+  "enableTerminalSandbox": true,
+  "sandboxAllowNetwork": true,
+  "agentMode": "accept-edits",
   "permissions": { "ask": [ "command(git push)" ] }
 ```
 
-`agy -p` cannot prompt, so any command outside an allow rule is denied in
-print mode.
+- `proceed-in-sandbox` auto-approves commands that run in the terminal
+  sandbox and asks only when the agent wants to bypass it. The default,
+  `request-review`, asks for every command.
+- `enableTerminalSandbox` turns the sandbox on. Without it,
+  `proceed-in-sandbox` has nothing to run commands in and every command asks.
+- `sandboxAllowNetwork`: the sandbox blocks network by default, so `curl`,
+  package installs and `git fetch` would each ask for a bypass.
+- `agentMode` is the persisted startup mode (`default`, `accept-edits`,
+  `plan`; also `/config` or `--mode`). `accept-edits` auto-approves file
+  edits. In `default` mode the sandbox mounts the workspace read-only, so any
+  command that writes there fails and asks for a bypass.
+- Inside the sandbox, `.git`, `~/.config` and `~/.ssh` are read-only; `/tmp`,
+  `~/.cache`, `~/.npm`, `~/.cargo` and `~/.rustup` are writable.
+- Rules take the form `action(target)`, `command(...)` matches by prefix, and
+  precedence is deny, then ask, then allow.
+
+`agy -p "/config"` prints every effective setting, which catches a misspelled
+key. `agy -p` cannot prompt: anything that needs approval is denied, and
+allow rules do not apply in print mode.
 
 
 ## Herdr
