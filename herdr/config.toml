@@ -13,6 +13,12 @@ cycle_pane_next = ""
 # tmux: P/N swap-window (repeatable); direct chords stand in for repeat-time
 move_tab_previous = "alt+shift+left"
 move_tab_next = "alt+shift+right"
+# n/p ladder: tabs on prefix+n/p (default), workspaces on prefix+ctrl+n/p so
+# ctrl stays held from the prefix, agents on prefix+a/A
+next_workspace = "prefix+ctrl+n"
+previous_workspace = "prefix+ctrl+p"
+next_agent = "prefix+a"
+previous_agent = "prefix+shift+a"
 # Navigate mode (prefix+w): j/k walk the workspace list; panes move to ctrl+
 navigate_workspace_up = "k"
 navigate_workspace_down = "j"
@@ -71,6 +77,8 @@ description = "navigate right (vim/herdr)"
 
 [ui]
 prompt_new_tab_name = false
+# Agent panel as an attention queue: agents needing input sort first
+agent_panel_sort = "priority"
 # Claude context and rate limits for the focused pane (see claude-tmux-status)
 tab_bar_right = [
   { type = "zoom" },

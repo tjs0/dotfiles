@@ -285,6 +285,7 @@ The prefix is `C-Space`, as in tmux. `prefix+?` lists every binding live.
 | --- | --- |
 | `prefix C-Space` copy mode | `prefix+[`, with vi keys (`v`, `y`, `/`). Pressing the prefix twice sends a literal `C-Space`. |
 | `prefix l` / `prefix L` last window / session | `prefix+tab`: last pane, across tabs and workspaces |
+| `prefix n` / `prefix p` next / previous window | `prefix+n` / `prefix+p` tab, `prefix+ctrl+n` / `prefix+ctrl+p` workspace, `prefix+a` / `prefix+shift+a` agent (the agent panel sorts by priority, agents needing input first) |
 | `prefix P` / `prefix N` swap window | `alt+shift+left` / `alt+shift+right` |
 | `prefix "` / `prefix %` split | `prefix+minus` (below) / `prefix+v` (right) |
 | `prefix c` new window | `prefix+c` new tab |
