@@ -1,5 +1,16 @@
 # TODO
 
+- Codex/Antigravity parity, steps that need me: trust the Godot guard in
+  Codex (`/hooks` in the TUI); apply the permission settings from the README's
+  Codex and Antigravity section; optionally `codex mcp login context7` (the
+  first browser attempt failed with a `redirect_uri` mismatch).
+- Antigravity's Superpowers bootstrap hook never runs: the plugin ships a
+  Claude-format `hooks.json` and agy logs "command hook must specify
+  'command'". Skills still load. Try `agy plugin install
+  https://github.com/obra/superpowers` again, else report upstream.
+- Confirm what `toolPermission: "proceed-in-sandbox"` does in agy (sandbox
+  scope, network) before relying on it.
+
 - Neovim LSP and treesitter: `vim.lsp.config`/`vim.lsp.enable` per server
   (rust-analyzer first), plus treesitter highlighting.
 - Retire `.vimrc`, `~/.vim/pack` and `vim_plugin_setup.sh` once Neovim has had

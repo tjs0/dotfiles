@@ -202,9 +202,10 @@ Current skills:
   saved in one agent resumes in any of them.
 
 `afk` and the handoff skills are user-invoked: `/afk` in Claude Code and
-Antigravity, `$afk` in Codex. Their `disable-model-invocation: true` keeps
-Claude from triggering them on its own; Codex and Antigravity ignore that key
-and rely on the "Use only when the user invokes" descriptions.
+Antigravity; in Codex, ask for the skill by name ("use the afk skill").
+`disable-model-invocation: true` hides them from the model in Claude Code and
+Antigravity. Codex shows them to the model, so their descriptions say "Use
+only when the user invokes".
 
 Superpowers comes from each tool's own plugin system: the Claude plugin
 marketplace, `/plugins` in the Codex TUI, and
@@ -220,6 +221,45 @@ Antigravity reads `~/.gemini/config/AGENTS.md`; both are symlinks to it.
 `claude-config/CLAUDE.md`, symlinked to `~/.claude/CLAUDE.md`, imports it with
 `@~/dotfiles/agents/AGENTS.md` and adds the Claude-only rules. Put a rule in
 `AGENTS.md` unless it names a Claude-only feature.
+
+## Codex and Antigravity
+
+Claude Code is the primary agent; Codex and Antigravity get the same
+instructions, skills, and Godot guard through the sections above. Their
+machine-local config (`~/.codex/config.toml`, `~/.codex/hooks.json`,
+`~/.gemini/antigravity-cli/settings.json`, `~/.gemini/config/hooks.json`) is
+not tracked here: Codex writes per-machine trust state and hook hashes into
+`config.toml`.
+
+Context7 docs lookup, which Claude gets from its plugin, is a plain remote MCP
+server. It works without logging in, at lower rate limits:
+
+```
+codex mcp add context7 --url https://mcp.context7.com/mcp
+agy mcp add context7 https://mcp.context7.com/mcp
+```
+
+Permissions closest to Claude's auto mode. Codex, at the top of
+`~/.codex/config.toml` (an AI reviewer approves low- and medium-risk
+escalations out of the workspace sandbox):
+
+```toml
+approval_policy = "on-request"
+sandbox_mode = "workspace-write"
+approvals_reviewer = "auto_review"
+```
+
+Antigravity, in `~/.gemini/antigravity-cli/settings.json`. Rules take the form
+`action(target)` and `command(...)` matches by prefix; precedence is deny,
+then ask, then allow:
+
+```json
+  "toolPermission": "proceed-in-sandbox",
+  "permissions": { "ask": [ "command(git push)" ] }
+```
+
+`agy -p` cannot prompt, so any command outside an allow rule is denied in
+print mode.
 
 
 ## Herdr
