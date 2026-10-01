@@ -216,18 +216,15 @@ marketplace plugins only in the interactive TUI; `codex exec` sees the
 Antigravity loads the plugin's skills but not its bootstrap: agy rejects the
 plugin's Claude-format `hooks.json` ("command hook must specify 'command'",
 obra/superpowers#2247) and has no `SessionStart` event. Until upstream fixes
-that, `.bin/agy-superpowers-bootstrap` stands in for it as a `PreInvocation`
-hook. On a conversation's first invocation it injects the installed
-`using-superpowers` skill and its `references/antigravity-tools.md` as a
-`userMessage` step, then records the conversation id under
-`~/.local/state/agy-superpowers-bootstrap/` and injects nothing after. It has
-to be `userMessage`: a long `ephemeralMessage` drops out of later turns.
-`tests/agy-superpowers-bootstrap-test.sh` covers it. In
-`~/.gemini/config/hooks.json`:
-
-```json
-  "superpowers-bootstrap": { "PreInvocation": [ { "type": "command", "command": "~/.bin/agy-superpowers-bootstrap", "timeout": 10 } ] }
-```
+that, `.bin/agy-superpowers-rules` stands in for it by generating a local
+plugin, `~/.gemini/config/plugins/superpowers-bootstrap/`, whose
+`rules/AGENTS.md` inlines the installed `using-superpowers` skill and its
+`references/antigravity-tools.md`. A plugin's `rules/AGENTS.md` is an always-on
+rule that never shows in the conversation. agy does not expand `@path`
+includes there and loads no other file from `rules/`, hence the inlining. Run
+it after installing or reinstalling superpowers, then restart agy (a new plugin
+directory is discovered only at startup). `tests/agy-superpowers-rules-test.sh`
+covers it.
 
 ## Agent global instructions
 

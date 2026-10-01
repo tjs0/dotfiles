@@ -4,8 +4,8 @@
   Codex (`/hooks` in the TUI); apply the permission settings from the README's
   Codex and Antigravity section.
 - When obra/superpowers#2247 is fixed upstream, drop
-  `.bin/agy-superpowers-bootstrap`, its test, README section and
-  `hooks.json` entry, or agy gets the bootstrap twice.
+  `.bin/agy-superpowers-rules`, its test, README section and the generated
+  `superpowers-bootstrap` plugin, or agy gets the bootstrap twice.
 - Confirm what `toolPermission: "proceed-in-sandbox"` does in agy (sandbox
   scope, network) before relying on it.
 
