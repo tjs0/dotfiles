@@ -2,8 +2,7 @@
 
 - Codex/Antigravity parity, steps that need me: trust the Godot guard in
   Codex (`/hooks` in the TUI); apply the permission settings from the README's
-  Codex and Antigravity section; optionally `codex mcp login context7` (the
-  first browser attempt failed with a `redirect_uri` mismatch).
+  Codex and Antigravity section.
 - Antigravity's Superpowers bootstrap hook never runs: the plugin ships a
   Claude-format `hooks.json` and agy logs "command hook must specify
   'command'". Skills still load. Try `agy plugin install
