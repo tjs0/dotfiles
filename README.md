@@ -161,6 +161,53 @@ after you trust it in the TUI (`/hooks`):
   "godot-guard": { "PreToolUse": [ { "matcher": "run_command", "hooks": [ { "type": "command", "command": "~/.bin/agent-godot-guard", "timeout": 10 } ] } ] }
 ```
 
+The shell parsing lives in `.bin/agent_shell.py`, shared with the command
+approver below.
+
+## Agent command approver
+
+`.bin/agent-approve` is an Antigravity `PreToolUse` hook that approves shell
+commands git history protects, so agy stops asking about them. It answers
+`{"decision": "allow"}` when every simple command in the line, after
+`timeout`, `env`, `nice`, `nohup`, `time`, `stdbuf` and `xvfb-run` are
+stripped, is one of:
+
+- a read-only command from its list (`cat`, `grep`, `rg`, `find`, `jq`, `ps`
+  and so on), with the flags that write or execute refused: `find -exec`,
+  `-delete`, `sed`'s `e` and `w`, `awk` programs with `system`, pipes or
+  redirects, `rg --pre`, `fd --exec`. `xargs` passes only when its command
+  does.
+- `git`, except subcommands that destroy history or touch a remote (`push`,
+  `clean`, `restore`, `reset --hard`, `checkout -f`, `branch -D`,
+  `stash drop`, `rebase --exec` and others), `git -c`, and `git config`
+  writes.
+- a write (`rm`, `mv`, `cp`, `mkdir`, `touch`, `ln`, `chmod`, `tee`,
+  `sed -i`, output redirects) whose every path resolves, symlinks followed,
+  inside the repo and outside `.git`. `/tmp`, `/dev/null` and agy's artifact
+  directory also count. Untracked and ignored files in the repo count too,
+  though git cannot bring them back.
+- an executable inside the repo, an interpreter (`python3`, `bash`, `node`
+  and the like) running a script inside the repo, or a build tool's build,
+  test or format subcommand (`make`, `cargo test`, `npm run`, `pytest`,
+  `gdformat`, Godot launches the guard above would allow).
+
+The repo is the git work tree containing the command's `Cwd`, and it must
+lie inside one of the session's workspace paths. A `cd` in the line moves the
+directory later paths resolve against. Anything the hook cannot see through
+gets no answer: `$` expansion outside single quotes, command or process
+substitution, an unquoted heredoc that expands, a quoted string spanning
+lines, inline code (`python3 -c`, `bash -c`). The hook never denies; when it
+does not approve, agy's own permission rules decide, so the `git push` ask
+rule still applies. The approval reason starts with `agent-approve:` and names
+the rule. `tests/agent-approve-test.sh` covers each rule against a scratch
+repo.
+
+`~/.gemini/config/hooks.json`, as a top-level named hook:
+
+```json
+  "approve": { "PreToolUse": [ { "matcher": "run_command", "hooks": [ { "type": "command", "command": "~/.bin/agent-approve", "timeout": 10 } ] } ] }
+```
+
 ## timeout wrapper
 
 `.bin/timeout` execs GNU `gnutimeout` when installed, else `/usr/bin/timeout`.

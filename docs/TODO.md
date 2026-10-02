@@ -7,6 +7,12 @@
   `agentMode: "accept-edits"` (`echo hi > sbx.txt` runs with no prompt). If it
   stays read-only, the README's agy permissions note is wrong and prompt-free
   writes need `toolPermission: "always-proceed"`, which drops the sandbox.
+- Wire `agent-approve` into `~/.gemini/config/hooks.json` (README, Agent
+  command approver) and check it live: agy must send `Cwd` and honor the
+  hook's `allow` for a command that bypasses the sandbox. A fresh session
+  running `timeout 60s ./scripts/test.sh <one test>` should show an
+  `agent-approve:` reason and no prompt. Then consider a model-backed hook
+  for what it passes on (inline code, `$` expansion).
 - Confirm agy's prefix rules for scripts: in a fresh session,
   `timeout 60s ./scripts/test.sh <one test>` runs with no prompt. If it still
   asks, rule matching is not by word prefix and the README's agy section needs
