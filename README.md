@@ -173,34 +173,44 @@ commands git history protects, so agy stops asking about them. It answers
 stripped, is one of:
 
 - a read-only command from its list (`cat`, `grep`, `rg`, `find`, `jq`, `ps`
-  and so on), with the flags that write or execute refused: `find -exec`,
-  `-delete`, `sed`'s `e` and `w`, `awk` programs with `system`, pipes or
-  redirects, `rg --pre`, `fd --exec`. `xargs` passes only when its command
-  does.
-- `git`, except subcommands that destroy history or touch a remote (`push`,
-  `clean`, `restore`, `reset --hard`, `checkout -f`, `branch -D`,
-  `stash drop`, `rebase --exec` and others), `git -c`, and `git config`
-  writes.
-- a write (`rm`, `mv`, `cp`, `mkdir`, `touch`, `ln`, `chmod`, `tee`,
-  `sed -i`, output redirects) whose every path resolves, symlinks followed,
-  inside the repo and outside `.git`. `/tmp`, `/dev/null` and agy's artifact
-  directory also count. Untracked and ignored files in the repo count too,
-  though git cannot bring them back.
-- an executable inside the repo, an interpreter (`python3`, `bash`, `node`
-  and the like) running a script inside the repo, or a build tool's build,
-  test or format subcommand (`make`, `cargo test`, `npm run`, `pytest`,
-  `gdformat`, Godot launches the guard above would allow).
+  and so on). Flags that write or execute are refused or have their output
+  file checked: `find -exec` and `-delete`, `sed`'s `e` and `w`, `awk`
+  options and programs with `system`, pipes, redirects or `@include`,
+  `rg --pre`, `fd --exec`, `sort -o`. Pagers and manuals (`man`, `less`,
+  `info`) take no flags at all. `xargs` passes only when its command does.
+- `git`, except what destroys history, discards uncommitted work or pushes:
+  `push`, `clean`, `restore`, `update-ref`, `reset --hard`, `checkout -f`,
+  `checkout` of paths, `rm -f`, `branch -D`, `stash drop`, `rebase --exec`
+  and others, plus `git -c`, `--upload-pack` and `git config` writes.
+  `fetch` and `pull` pass.
+- a write (`rm`, `mv`, `cp`, `install`, `mkdir`, `touch`, `ln`, `chmod`,
+  `tee`, `sed -i`, output redirects) whose every path resolves, symlinks
+  followed, inside the repo and outside `.git`. `/tmp`, `/dev/null` and agy's
+  artifact directory also count. Untracked and ignored files in the repo
+  count too, though git cannot bring them back. The repo root itself does
+  not (`rm -rf .`), but a glob directly under it does (`rm -rf *`).
+- an executable inside the repo, an interpreter running a script inside the
+  repo, or a build tool's build, test or format subcommand (`make`,
+  `cargo test`, `go test`, `npm run`, `pytest`, `gdformat`, Godot launches
+  the guard above would allow). Interpreters take only flags from a short
+  list that neither runs inline code nor loads code from elsewhere
+  (`python3 -u`, `bash -euo pipefail`); `python3 -m` only for `pytest` and
+  `unittest`. `make` takes no `--eval`, `-f -` or variable overrides, `go` no
+  `pkg@version` or `-exec`, `cargo` no `--config`.
+
+For git, build tools and writes, every path-like argument, option values
+included (`--output=x`, `-o x`, `-t../x`), must resolve inside the repo.
 
 The repo is the git work tree containing the command's `Cwd`, and it must
 lie inside one of the session's workspace paths. A `cd` in the line moves the
 directory later paths resolve against. Anything the hook cannot see through
 gets no answer: `$` expansion outside single quotes, command or process
 substitution, an unquoted heredoc that expands, a quoted string spanning
-lines, inline code (`python3 -c`, `bash -c`). The hook never denies; when it
-does not approve, agy's own permission rules decide, so the `git push` ask
-rule still applies. The approval reason starts with `agent-approve:` and names
-the rule. `tests/agent-approve-test.sh` covers each rule against a scratch
-repo.
+lines, inline code (`python3 -c`, `bash -c`), `env -S`, an operator it does
+not know. The hook never denies; when it does not approve, agy's own
+permission rules decide, so the `git push` ask rule still applies. The
+approval reason starts with `agent-approve:` and names the rule.
+`tests/agent-approve-test.sh` covers each rule against a scratch repo.
 
 `~/.gemini/config/hooks.json`, as a top-level named hook:
 

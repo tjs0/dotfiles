@@ -61,8 +61,9 @@ def segments(command, strict=False):
     spanning lines) falls back to whitespace splitting, or raises ValueError
     when `strict`."""
     for line in split_heredocs(command)[0]:
-        lexer = shlex.shlex(line, posix=True, punctuation_chars=True)
+        lexer = shlex.shlex(strip_comment(line), posix=True, punctuation_chars=True)
         lexer.whitespace_split = True
+        lexer.commenters = ""  # shlex ends a word at `#`; bash does not
         try:
             tokens = list(lexer)
         except ValueError:
@@ -79,6 +80,25 @@ def segments(command, strict=False):
                 current.append(token)
         if current:
             yield current
+
+
+def strip_comment(line):
+    """Cuts a line at an unquoted `#` that starts a word, as bash does."""
+    single = double = False
+    i = 0
+    while i < len(line):
+        c = line[i]
+        if c == "\\" and not single:
+            i += 2
+            continue
+        if c == "'" and not double:
+            single = not single
+        elif c == '"' and not single:
+            double = not double
+        elif c == "#" and not single and not double and (i == 0 or line[i - 1] in " \t;&|()<>"):
+            return line[:i]
+        i += 1
+    return line
 
 
 def strip_wrappers(tokens):

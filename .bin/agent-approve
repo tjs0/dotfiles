@@ -6,21 +6,25 @@ Reads {"toolCall": {"name": "run_command", "args": {"CommandLine", "Cwd"}},
 "workspacePaths": [...]} and prints {"decision": "allow", "reason": ...} when
 every simple command in the line is one of:
 
-  read-only     a command from READ_ONLY, with its writing or executing flags
-                refused (find -exec, sed e/w, rg --pre, ...)
-  git           any git subcommand except the ones that destroy history or
-                touch a remote (GIT_PASS)
+  read-only     a command from READ_ONLY. Commands whose flags can write or
+                execute have those flags refused or checked (find -exec,
+                sed e/w, sort -o); a few take no flags at all (man, less).
+  git           any git subcommand except the ones that destroy history,
+                discard uncommitted work or push (GIT_PASS_*)
   repo write    rm, mv, cp, ... whose every path resolves inside the repo,
                 outside .git, or under /tmp
   repo tool     an executable or interpreter script inside the repo, or a
                 build tool's build/test subcommand (BUILD_TOOLS)
+
+For git, build tools and writes, every path-like argument, option values
+included, must resolve inside the repo: the path rule.
 
 The repo is the git work tree containing Cwd, and it must lie inside a
 workspace path. Anything else prints nothing, which leaves the decision to
 agy's own permission rules. The hook never denies.
 
 Anything the parser cannot see through passes: `$` expansion, command or
-process substitution, multi-line quoted strings.
+process substitution, multi-line quoted strings, stray shell operators.
 """
 import json
 import os
@@ -31,15 +35,16 @@ import tempfile
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-from agent_shell import (ASSIGNMENT, godot_launch, godot_problem,  # noqa: E402
-                         is_godot, opaque, option_value, segments, strip_wrappers)
+from agent_shell import (ASSIGNMENT, SEPARATORS, godot_launch,  # noqa: E402
+                         godot_problem, is_godot, opaque, option_value, segments,
+                         strip_wrappers)
 
 READ_ONLY = set("""
     cat tac head tail less more wc nl od xxd hexdump strings file stat du df tree
     ls dir vdir realpath readlink basename dirname pwd
     sort uniq cut tr paste join fold fmt column expand unexpand rev shuf
-    diff cmp comm sdiff colordiff delta
-    grep egrep fgrep rg ag ack find fd fdfind locate which whereis type
+    diff cmp comm sdiff colordiff
+    grep egrep fgrep rg ag ack find fd fdfind which whereis type
     awk gawk mawk sed jq yq xmllint
     echo printf true false test [ :
     md5sum sha1sum sha224sum sha256sum sha384sum sha512sum b2sum cksum sum base64 base32
@@ -48,48 +53,69 @@ READ_ONLY = set("""
     man info apropos whatis tldr
     seq sleep numfmt factor expr bc
     zcat zless zgrep bzcat xzcat lz4cat zstdcat iconv
-    journalctl nvidia-smi sensors shellcheck
+    journalctl shellcheck
 """.split())
+
+# Read-only commands that may not take any flag: their flags run pagers,
+# commands or updates.
+NO_FLAGS = {"man", "info", "apropos", "whatis", "tldr", "less", "more", "zless"}
+
+# Flags of read-only commands that name an output file.
+OUTPUT_FLAGS = {
+    "sort": ["-o", "--output"], "shuf": ["-o", "--output"], "iconv": ["-o", "--output"],
+    "xmllint": ["-o", "--output"], "tree": ["-o", "--output"], "sdiff": ["-o", "--output"],
+}
 
 # Assignments that change what a later command executes or loads.
 DANGEROUS_ENV = re.compile(
     r"^(LD_\w*|DYLD_\w*|GIT_\w*|BASH_ENV|ENV|PATH|PYTHON(PATH|STARTUP|HOME)|NODE_OPTIONS"
     r"|NODE_PATH|PERL5OPT|PERL5LIB|RUBYOPT|RUBYLIB|PROMPT_COMMAND|SHELLOPTS|BASHOPTS|IFS"
     r"|\w*PAGER|\w*EDITOR|LESSOPEN|LESSCLOSE|\w*_COMMAND|\w*_CMD|SHELL|HOME|TMPDIR"
-    r"|CDPATH|GLOBIGNORE)=")
+    r"|CDPATH|GLOBIGNORE|MAKEFLAGS|MAKEFILES|CARGO_\w*|RUSTC\w*|GO\w*)=")
 
-WRITE_COMMANDS = {"rm", "rmdir", "mv", "cp", "mkdir", "touch", "ln", "chmod", "tee", "truncate"}
+WRITE_COMMANDS = {"rm", "rmdir", "mv", "cp", "install", "mkdir", "touch", "ln", "chmod",
+                  "tee", "truncate"}
+# Write commands whose destinations may also be /tmp or /dev/null.
+WRITE_ANYWHERE_SAFE = {"tee", "cp", "mv", "install"}
 
-# git subcommands, or (subcommand, flag) pairs, that never get approved.
 GIT_PASS_SUBCOMMANDS = {"push", "clean", "restore", "filter-branch", "filter-repo",
                         "send-email", "daemon", "difftool", "mergetool", "clone",
                         "credential", "prune", "fast-import", "p4", "svn", "cvsimport",
                         "archimport", "quiltimport", "instaweb", "http-backend",
-                        "upload-pack", "receive-pack", "shell"}
+                        "upload-pack", "receive-pack", "shell", "update-ref"}
 GIT_PASS_FLAGS = {
-    "reset": {"--hard", "--merge"},
-    "checkout": {"-f", "--force"},
-    "switch": {"-f", "--force", "--discard-changes"},
-    "branch": {"-D", "-M", "-C"},
-    "rebase": {"-x", "--exec"},
-    "gc": {"--prune"},
-    "update-ref": {"-d", "--delete"},
-    "worktree": {"-f", "--force"},
-    "archive": {"--remote"},
+    "reset": ["--hard", "--merge"],
+    "checkout": ["-f", "--force"],
+    "switch": ["-f", "--force", "--discard-changes"],
+    "branch": ["-D", "-M", "-C"],
+    "rebase": ["-x", "--exec"],
+    "gc": ["--prune"],
+    "worktree": ["-f", "--force"],
+    "archive": ["--remote"],
+    "rm": ["-f", "--force"],
+    "symbolic-ref": ["-d", "--delete"],
 }
 GIT_PASS_SUBACTIONS = {"stash": {"drop", "clear"}, "reflog": {"expire", "delete"},
                        "bisect": {"run"}, "submodule": {"foreach"}, "worktree": {"remove"}}
-GIT_CONFIG_READS = {"--get", "--get-all", "--get-regexp", "--get-urlmatch", "--list", "-l",
-                    "get", "list"}
+GIT_CONFIG_READS = ["--get", "--get-all", "--get-regexp", "--get-urlmatch", "--list", "-l"]
+GIT_EXEC_FLAGS = ("--upload-pack", "--receive-pack", "--exec")
 
-INTERPRETERS = re.compile(r"^(python[0-9.]*|bash|sh|dash|zsh|node|ruby|perl)$")
-INLINE_CODE_FLAGS = {"-c", "-e", "-E", "-p", "--eval", "--print", "-s", "-", "-r",
-                     "--require", "-i", "-I"}
-INTERPRETER_VALUE_OPTS = {"-W", "-X", "-o", "-O"}
-PYTHON_MODULES = {"pytest", "unittest", "py_compile", "compileall", "json.tool"}
+# Interpreter flags that neither run inline code nor load code from
+# elsewhere, and the ones among them that take a value.
+INTERPRETERS = {
+    "python": ({"-u", "-B", "-O", "-OO", "-q", "-s", "-E", "-I", "-P", "-b", "-bb", "-v"},
+               {"-W"}),
+    "shell": ({"--norc", "--noprofile"}, {"-o"}),  # plus -[euxvn] bundles
+    "node": ({"--enable-source-maps", "--no-warnings", "--trace-warnings",
+              "--trace-uncaught", "--test"}, set()),
+    "ruby": ({"-w"}, set()),
+    "perl": ({"-w", "-W"}, set()),
+}
+SHELL_BUNDLE = re.compile(r"^-[euxvn]*o?$")
+PYTHON_MODULES = {"pytest", "unittest"}
 
 # Build tools and the subcommands that build, test, lint or format the repo.
-# None means any arguments.
+# None means any subcommand. The path rule applies to all of them.
 BUILD_TOOLS = {
     "gdformat": None, "gdlint": None, "pytest": None, "make": None,
     "cargo": {"build", "test", "check", "clippy", "fmt", "run", "doc", "bench", "tree",
@@ -104,7 +130,35 @@ BUILD_TOOLS = {
 
 OUTPUT_REDIRECTS = {">", ">>", ">|", "&>", "&>>", "<>", ">&"}
 INPUT_REDIRECTS = {"<", "<<", "<<-", "<<<"}
+OPERATOR_CHARS = set("();<>|&")
 GLOB = re.compile(r"[*?\[]")
+
+
+def pathish(value):
+    return "/" in value or value.startswith("~") or value in (".", "..")
+
+
+def path_values(args):
+    """Every path-like string in `args`: plain arguments, `--opt=value`
+    values, and values glued to a short option (`-o../x`)."""
+    out = []
+    for arg in args:
+        if arg.startswith("--") and "=" in arg:
+            value = arg.split("=", 1)[1]
+        elif arg.startswith("-") and len(arg) > 2:
+            value = arg[2:]
+        else:
+            value = arg
+        if pathish(value):
+            out.append(value)
+    return out
+
+
+def has_flag(args, flag):
+    """True if `flag` appears, long as `--x` or `--x=v`, short alone or bundled."""
+    if flag.startswith("--"):
+        return any(a == flag or a.startswith(flag + "=") for a in args)
+    return any(re.fullmatch(r"-[A-Za-z]+", a) and flag[1] in a[1:] for a in args)
 
 
 class Context:
@@ -116,19 +170,24 @@ class Context:
     def resolve(self, path):
         return os.path.realpath(os.path.join(self.cwd, os.path.expanduser(path)))
 
-    def in_repo(self, path):
-        """True if `path` resolves inside the repo, below its root, outside .git."""
-        if "{" in path or "$" in path:
+    def in_repo(self, path, allow_root=False):
+        """True if `path` resolves inside the repo and outside .git. The repo
+        root itself counts only with `allow_root`; a glob directly under it
+        always does, since a glob does not match .git."""
+        if not path or "{" in path or "$" in path:
             return False
         parts = path.split("/")
-        if any(p.startswith(".") and GLOB.search(p) for p in parts):
-            return False  # .* can match ..
-        # A glob expands within the directory that precedes it.
+        globbed = False
         for k, part in enumerate(parts):
             if GLOB.search(part):
-                path = "/".join(parts[:k]) or "."
+                if part.startswith(".") or ".." in parts[k + 1:]:
+                    return False  # .* can match .., and */.. climbs anywhere
+                path = "/".join(parts[:k]) or ("/" if path.startswith("/") else ".")
+                globbed = True
                 break
         resolved = self.resolve(path)
+        if resolved == self.root:
+            return allow_root or globbed
         git_dir = os.path.join(self.root, ".git")
         return (resolved.startswith(self.root + os.sep)
                 and resolved != git_dir and not resolved.startswith(git_dir + os.sep))
@@ -138,15 +197,20 @@ class Context:
             return True
         if self.in_repo(path):
             return True
-        if "{" in path or "$" in path or path.startswith("~"):
+        if not path or "{" in path or "$" in path or path.startswith("~") or GLOB.search(path):
             return False
         resolved = self.resolve(path)
         return any(resolved == d or resolved.startswith(d + os.sep) for d in self.safe_dirs)
 
+    def paths_in_repo(self, args):
+        """The path rule: every path-like argument resolves inside the repo."""
+        return all(self.in_repo(p, allow_root=True) for p in path_values(args))
+
 
 def split_redirects(tokens):
     """Returns (words, written, ok): the command's words without redirections,
-    the files it redirects output to, and False if a redirection is malformed."""
+    the files it redirects output to, and False if a redirection is malformed
+    or an operator is one the parser does not know."""
     words, written = [], []
     i = 0
     while i < len(tokens):
@@ -161,6 +225,8 @@ def split_redirects(tokens):
                 written.append(target)
             i += 2
             continue
+        if set(token) <= OPERATOR_CHARS and token not in SEPARATORS:
+            return words, written, False  # `)>` and the like
         words.append(token)
         i += 1
     return words, written, True
@@ -198,12 +264,37 @@ def option_values(args, names):
 
 
 def sed_script_ok(script):
-    """False if a sed script can execute a command or write a file."""
-    flags = re.finditer(r"s(.)(?:\\.|(?!\1).)*\1(?:\\.|(?!\1).)*\1([a-zA-Z0-9]*)", script)
-    if any(set(m.group(2)) & {"e", "w", "W"} for m in flags):
-        return False
-    without_subs = re.sub(r"s(.)(?:\\.|(?!\1).)*\1(?:\\.|(?!\1).)*\1[a-zA-Z0-9]*", "", script)
-    return not re.search(r"(^|[;{}\s\d$/])[ewW](\s|$)", without_subs)
+    """False if a sed script can execute a command or write a file: any `e`,
+    `w` or `W` left once substitutions, transliterations and regex addresses
+    are removed. Text after a/i/c is refused too, which is merely strict."""
+    def sub(m):
+        return "e" if set(m.group(2)) & {"e", "w", "W"} else ""
+    s = re.sub(r"s(.)(?:\\.|(?!\1).)*\1(?:\\.|(?!\1).)*\1([a-zA-Z0-9]*)", sub, script)
+    s = re.sub(r"y(.)(?:\\.|(?!\1).)*\1(?:\\.|(?!\1).)*\1", "", s)
+    s = re.sub(r"/(?:\\.|[^/])*/", "", s)
+    s = re.sub(r"\\(.)(?:\\.|(?!\1).)*\1", "", s)
+    return not re.search(r"[ewW]", s)
+
+
+def awk_ok(args):
+    i = 0
+    program = None
+    while i < len(args):
+        arg = args[i]
+        if arg in ("-F", "-v", "--field-separator", "--assign"):
+            i += 2
+            continue
+        if arg.startswith(("-F", "-v", "--field-separator=", "--assign=")):
+            i += 1
+            continue
+        if arg == "--":
+            program = args[i + 1] if i + 1 < len(args) else None
+            break
+        if arg.startswith("-"):
+            return False  # -f, -E, -i, -l, --exec, ...
+        program = arg
+        break
+    return program is not None and not re.search(r"system|getline|[|>@]", program)
 
 
 def read_only(ctx, name, args):
@@ -211,50 +302,63 @@ def read_only(ctx, name, args):
     if name not in READ_ONLY:
         return None
     reason = f"read-only {name}"
+    if name in NO_FLAGS and any(a.startswith(("-", "+")) for a in args):
+        return None
+    if any(a.startswith(("--output", "--log-file")) for a in args):
+        outs = option_values(args, ["--output", "--output-file", "--log-file"])
+        if not all(ctx.writable(p) for p in outs):
+            return None
+    if name in OUTPUT_FLAGS:
+        if not all(ctx.writable(p) for p in option_values(args, OUTPUT_FLAGS[name])):
+            return None
     if name == "find":
         bad = {"-delete", "-exec", "-execdir", "-ok", "-okdir", "-fprint", "-fprint0",
                "-fprintf", "-fls"}
         return None if bad & set(args) else reason
     if name in ("awk", "gawk", "mawk"):
-        if "-f" in args or "-i" in args or "--include" in args:
-            return None
-        program = (positionals(args, {"-v", "-F"}) or [""])[0]
-        return None if re.search(r"system|getline|[|>]", program) else reason
+        return reason if awk_ok(args) else None
     if name == "sed":
-        scripts = option_values(args, ["-e", "--expression"])
-        rest = positionals(args, {"-e", "--expression", "-f", "--file", "-l", "-s"})
         if option_values(args, ["-f", "--file"]):
             return None
+        scripts = option_values(args, ["-e", "--expression"])
+        rest = positionals(args, {"-e", "--expression", "-l", "--line-length"})
         if not scripts:
             scripts, rest = rest[:1], rest[1:]
         if not all(sed_script_ok(s) for s in scripts):
             return None
         in_place = any(a == "--in-place" or a.startswith("--in-place=")
-                       or (a.startswith("-") and not a.startswith("--") and "i" in a)
+                       or (re.fullmatch(r"-[A-Za-z]+.*", a) and not a.startswith("--")
+                           and "i" in a.split(".")[0])
                        for a in args)
         if in_place:
             return "repo write sed -i" if all(ctx.in_repo(p) for p in rest) else None
         return reason
-    if name == "yq" and any(a in ("-i", "--inplace") for a in args):
+    if name == "yq" and (has_flag(args, "-i") or has_flag(args, "--inplace")):
         files = positionals(args)[1:]
         return "repo write yq -i" if all(ctx.in_repo(p) for p in files) else None
-    if name == "sort":
-        outs = option_values(args, ["-o", "--output"])
-        return reason if all(ctx.writable(p) for p in outs) else None
-    if name in ("uniq", "xxd"):
-        files = positionals(args, {"-f", "-s", "-w", "-c", "-g", "-l", "-o", "-s"})
+    if name == "sort" and any(a.startswith("--compress-program") for a in args):
+        return None
+    if name == "uniq":
+        files = positionals(args, {"-f", "-s", "-w"})
         return reason if all(ctx.writable(p) for p in files[1:]) else None
-    if name == "tree":
-        return reason if all(ctx.writable(p) for p in option_values(args, ["-o"])) else None
-    if name == "rg" and any(a == "--pre" or a.startswith("--pre=") or a == "--hostname-bin"
-                            or a.startswith("--hostname-bin=") for a in args):
+    if name == "xxd":
+        files = positionals(args, {"-c", "-g", "-l", "-o", "-s", "-n", "-C"})
+        return reason if all(ctx.writable(p) for p in files[1:]) else None
+    if name == "rg" and any(a.startswith(("--pre", "--hostname-bin")) for a in args):
         return None
-    if name in ("fd", "fdfind") and any(a in ("-x", "-X", "--exec", "--exec-batch")
-                                        or a.startswith("--exec") for a in args):
+    if name in ("fd", "fdfind") and (has_flag(args, "-x") or has_flag(args, "-X")
+                                     or any(a.startswith("--exec") for a in args)):
         return None
-    if name == "date" and any(a in ("-s", "--set") or a.startswith("--set=") for a in args):
+    if name == "date" and (has_flag(args, "-s") or has_flag(args, "--set")):
         return None
     if name == "hostname" and positionals(args):
+        return None
+    if name == "file" and (has_flag(args, "-C") or has_flag(args, "--compile")):
+        return None
+    if name == "journalctl" and any(a.startswith(("--vacuum", "--rotate", "--flush", "--sync",
+                                                  "--relinquish", "--smart-relinquish",
+                                                  "--setup-keys", "--update-catalog"))
+                                    for a in args):
         return None
     return reason
 
@@ -273,16 +377,14 @@ def git(ctx, args):
     i = 0
     while i < len(args) and args[i].startswith("-"):
         arg = args[i]
-        if arg in ("-c", "--config-env") or arg.startswith("--config-env="):
+        if arg.startswith(("-c", "--config-env", "--git-dir", "--work-tree", "--namespace",
+                           "--exec-path=")):
             return None
-        if arg in ("--git-dir", "--work-tree", "--namespace") or arg.startswith(
-                ("--git-dir=", "--work-tree=", "--exec-path=")):
-            return None
-        if arg == "-C":
-            if i + 1 >= len(args) or not ctx.in_repo(args[i + 1]) and \
-                    ctx.resolve(args[i + 1]) != ctx.root:
+        if arg.startswith("-C"):
+            target = arg[2:] or (args[i + 1] if i + 1 < len(args) else "")
+            if not ctx.in_repo(target, allow_root=True):
                 return None
-            i += 2
+            i += 1 if len(arg) > 2 else 2
             continue
         i += 1
     if i >= len(args):
@@ -290,57 +392,123 @@ def git(ctx, args):
     sub, rest = args[i], args[i + 1:]
     if sub in GIT_PASS_SUBCOMMANDS:
         return None
-    if set(rest) & GIT_PASS_FLAGS.get(sub, set()):
+    if any(a.startswith(GIT_EXEC_FLAGS) for a in rest):
         return None
-    if sub == "gc" and any(a.startswith("--prune") for a in rest):
+    if sub == "ls-remote" and has_flag(rest, "-u"):
         return None
-    if sub == "rebase" and any(a.startswith("--exec") for a in rest):
+    if any(has_flag(rest, f) for f in GIT_PASS_FLAGS.get(sub, ())):
         return None
-    if sub == "branch" and {"-d", "--delete"} & set(rest) and {"-f", "--force"} & set(rest):
+    if sub == "branch" and (has_flag(rest, "-d") or has_flag(rest, "--delete")) and (
+            has_flag(rest, "-f") or has_flag(rest, "--force")):
         return None
+    if sub == "checkout":
+        targets = positionals(rest, {"-b", "-B", "--orphan"})
+        if "--" in rest or any(GLOB.search(t) or os.path.lexists(ctx.resolve(t))
+                               for t in targets):
+            return None  # checking out paths discards uncommitted work
     words = positionals(rest)
     if words and words[0] in GIT_PASS_SUBACTIONS.get(sub, set()):
         return None
     if sub == "config":
-        reads = GIT_CONFIG_READS & set(rest)
-        if not reads and len(positionals(rest, {"--file", "-f", "--type", "--default"})) != 1:
+        reads = any(has_flag(rest, f) for f in GIT_CONFIG_READS) or (words[:1] in (["get"],
+                                                                               ["list"]))
+        writes = len(positionals(rest, {"--file", "-f", "--type", "--default"})) != 1
+        if not reads and writes:
             return None
+    if not ctx.paths_in_repo(rest):
+        return None
     return f"git {sub}"
 
 
+def interpreter_kind(name):
+    if re.fullmatch(r"python[0-9.]*", name):
+        return "python"
+    if name in ("bash", "sh", "dash", "zsh"):
+        return "shell"
+    return name if name in INTERPRETERS else None
+
+
 def interpreter(ctx, name, args):
+    kind = interpreter_kind(name)
+    flags, value_flags = INTERPRETERS[kind]
     i = 0
     while i < len(args) and args[i].startswith("-"):
         arg = args[i]
-        if arg in INLINE_CODE_FLAGS or (arg.startswith("-") and not arg.startswith("--")
-                                        and len(arg) > 2 and arg[1] in "cep"
-                                        and name.startswith(("python", "perl", "ruby"))):
+        if kind == "python" and arg == "-m":
+            module = args[i + 1] if i + 1 < len(args) else ""
+            if module in PYTHON_MODULES and ctx.paths_in_repo(args[i + 2:]):
+                return f"{name} -m {module}"
             return None
-        if arg == "-m":
-            if name.startswith("python") and i + 1 < len(args) and args[i + 1] in PYTHON_MODULES:
-                return f"{name} -m {args[i + 1]}"
-            return None
-        i += 2 if arg in INTERPRETER_VALUE_OPTS else 1
+        if arg in value_flags:
+            i += 2
+            continue
+        if arg in flags or (kind == "shell" and SHELL_BUNDLE.match(arg) and arg != "-"):
+            i += 2 if kind == "shell" and arg.endswith("o") and arg != "-o" else 1
+            continue
+        return None  # -c, -e, -r, -I, -S, --rcfile, ...
     if i >= len(args):
+        if kind == "node" and "--test" in args:
+            return "repo tests node --test"
         return None  # reads the program from stdin
     script = args[i]
     return f"repo script {name} {script}" if ctx.in_repo(script) else None
 
 
 def build_tool(ctx, name, args):
-    if name not in BUILD_TOOLS:
+    if name not in BUILD_TOOLS or not ctx.paths_in_repo(args):
+        return None
+    if name == "make":
+        if any(a == "-" or a.startswith(("--eval", "-E")) or ASSIGNMENT.match(a) for a in args):
+            return None
+        if "-" in option_values(args, ["-f", "--file", "--makefile"]):
+            return None
+        return "build make"
+    if name == "go" and any("@" in a or a.startswith(("-exec", "-toolexec")) for a in args):
+        return None
+    if name == "cargo" and any(a.startswith(("--config", "-Z")) for a in args):
+        return None
+    if name in ("npm", "pnpm", "yarn") and any(a.startswith("--script-shell") for a in args):
         return None
     subs = BUILD_TOOLS[name]
-    if name == "make":
-        dirs = option_values(args, ["-C", "--directory", "-f", "--file", "--makefile"])
-        return "build make" if all(ctx.in_repo(d) or ctx.resolve(d) == ctx.root
-                                   for d in dirs) else None
     if subs is None:
         return f"build {name}"
     words = [a for a in args if not a.startswith(("-", "+"))]
     if words and words[0] in subs:
         return f"build {name} {words[0]}"
     return None
+
+
+def wrappers_ok(ctx, region, wrappers):
+    """Refuses wrapper options that run a string or move the directory, and
+    checks the files wrappers write."""
+    if "env" in wrappers:
+        for arg in region:
+            if arg.startswith(("--split-string", "--chdir")):
+                return False
+            if arg.startswith("-") and not arg.startswith("--") and ("S" in arg or "C" in arg):
+                return False
+    written = []
+    if "time" in wrappers:
+        written += option_values(region, ["-o", "--output"])
+    if "xvfb-run" in wrappers:
+        written += option_values(region, ["-e", "-f", "--error-file", "--auth-file"])
+    return all(ctx.writable(p) for p in written)
+
+
+def write_command(ctx, name, args):
+    paths = positionals(args)
+    for arg in args:
+        if arg.startswith("--") and "=" in arg:
+            paths.append(arg.split("=", 1)[1])
+        elif arg.startswith("-") and not arg.startswith("--") and len(arg) > 2:
+            if arg[1] in "tS":
+                paths.append(arg[2:])  # -t../dir, -S~
+            elif "/" in arg or "~" in arg:
+                return None
+    if name == "chmod" and not any(a.startswith("--reference") for a in args):
+        paths = paths[1:]  # the mode
+    check = ctx.writable if name in WRITE_ANYWHERE_SAFE else ctx.in_repo
+    return f"repo write {name}" if all(check(p) for p in paths) else None
 
 
 def judge_segment(ctx, tokens):
@@ -352,17 +520,16 @@ def judge_segment(ctx, tokens):
     assignments, wrappers, rest = strip_wrappers(tokens)
     if any(DANGEROUS_ENV.match(a) for a in assignments):
         return None
-    if "env" in wrappers and any(a.startswith(("-S", "--split-string", "-C", "--chdir"))
-                                 for a in tokens):
+    if not wrappers_ok(ctx, tokens[:len(tokens) - len(rest)], wrappers):
         return None
     words, written, ok = split_redirects(rest)
     if not ok or not all(ctx.writable(p) for p in written):
         return None
     if not words:
         return "no command"
-    if any(ASSIGNMENT.match(w) for w in words[:1]):
-        return None
     name, args = words[0], words[1:]
+    if ASSIGNMENT.match(name) or any(c.isspace() for c in name):
+        return None
     base = os.path.basename(name)
 
     if is_godot(name):
@@ -370,35 +537,28 @@ def judge_segment(ctx, tokens):
         if launch and godot_problem(*launch):
             return None
         path = option_value(args, "--path")
-        if path is not None and not (ctx.in_repo(path) or ctx.resolve(path) == ctx.root):
+        if path is not None and not ctx.in_repo(path, allow_root=True):
             return None
-        return "build godot"
+        return "build godot" if ctx.paths_in_repo(args) else None
     if "/" in name:
         return f"repo script {name}" if ctx.in_repo(name) else None
     if name == "cd":
         target = positionals(args)
-        if len(target) != 1 or target[0].startswith(("-", "~")) or "{" in target[0]:
-            ctx.cwd = None
-        else:
-            ctx.cwd = ctx.resolve(target[0])
+        if len(target) != 1 or target[0].startswith("~") or "{" in target[0] \
+                or GLOB.search(target[0]) or any(a not in ("-P", "-L") for a in args[:-1]):
+            return None
+        ctx.cwd = ctx.resolve(target[0])
         return "read-only cd"
     if name == "git":
         return git(ctx, args)
     if name in WRITE_COMMANDS:
-        paths = positionals(args) + [a.split("=", 1)[1] for a in args
-                                     if a.startswith("--") and "=" in a]
-        if name == "chmod":
-            paths = paths[1:]  # the mode
-        if all(ctx.writable(p) if name in ("tee", "cp", "mv") else ctx.in_repo(p)
-               for p in paths):
-            return f"repo write {name}"
-        return None
+        return write_command(ctx, name, args)
     if name == "xargs":
         inner = xargs_inner(args)
         if not inner:
             return "read-only xargs"
         return read_only(ctx, os.path.basename(inner[0]), inner[1:]) and f"xargs {inner[0]}"
-    if INTERPRETERS.match(base):
+    if interpreter_kind(base):
         return interpreter(ctx, base, args)
     return read_only(ctx, name, args) or build_tool(ctx, name, args)
 
@@ -437,8 +597,6 @@ def judge(event):
         return None
     reasons = []
     for tokens in parts:
-        if ctx.cwd is None:
-            return None  # a cd we could not follow
         reason = judge_segment(ctx, tokens)
         if reason is None:
             return None
