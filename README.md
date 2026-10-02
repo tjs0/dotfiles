@@ -181,14 +181,17 @@ stripped, is one of:
 - `git`, except what destroys history, discards uncommitted work or pushes:
   `push`, `clean`, `restore`, `update-ref`, `reset --hard`, `checkout -f`,
   `checkout` of paths, `rm -f`, `branch -D`, `stash drop`, `rebase --exec`
-  and others, plus `git -c`, `--upload-pack` and `git config` writes.
-  `fetch` and `pull` pass.
+  and others, plus `git -c`, `--upload-pack` and `git config` writes. Long
+  options count when abbreviated, as git accepts them (`--har`). `fetch` and
+  `pull` pass.
 - a write (`rm`, `mv`, `cp`, `install`, `mkdir`, `touch`, `ln`, `chmod`,
   `tee`, `sed -i`, output redirects) whose every path resolves, symlinks
   followed, inside the repo and outside `.git`. `/tmp`, `/dev/null` and agy's
   artifact directory also count. Untracked and ignored files in the repo
   count too, though git cannot bring them back. The repo root itself does
-  not (`rm -rf .`), but a glob directly under it does (`rm -rf *`).
+  not (`rm -rf .`), but a glob directly under it can (`rm -rf *`): a glob
+  counts when every current match, symlinks followed, is inside the repo.
+  `ln -s` checks its target from the link's directory, where it resolves.
 - an executable inside the repo, an interpreter running a script inside the
   repo, or a build tool's build, test or format subcommand (`make`,
   `cargo test`, `go test`, `npm run`, `pytest`, `gdformat`, Godot launches
@@ -199,11 +202,12 @@ stripped, is one of:
   `pkg@version` or `-exec`, `cargo` no `--config`.
 
 For git, build tools and writes, every path-like argument, option values
-included (`--output=x`, `-o x`, `-t../x`), must resolve inside the repo.
+included (`--output=x`, `-o x`, `-sC../x`), must resolve inside the repo.
 
 The repo is the git work tree containing the command's `Cwd`, and it must
 lie inside one of the session's workspace paths. A `cd` in the line moves the
-directory later paths resolve against. Anything the hook cannot see through
+directory later paths resolve against; once it leaves the repo, only
+read-only commands pass. Anything the hook cannot see through
 gets no answer: `$` expansion outside single quotes, command or process
 substitution, an unquoted heredoc that expands, a quoted string spanning
 lines, inline code (`python3 -c`, `bash -c`), `env -S`, an operator it does

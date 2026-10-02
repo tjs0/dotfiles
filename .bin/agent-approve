@@ -26,6 +26,7 @@ agy's own permission rules. The hook never denies.
 Anything the parser cannot see through passes: `$` expansion, command or
 process substitution, multi-line quoted strings, stray shell operators.
 """
+import glob
 import json
 import os
 import re
@@ -98,7 +99,9 @@ GIT_PASS_FLAGS = {
 GIT_PASS_SUBACTIONS = {"stash": {"drop", "clear"}, "reflog": {"expire", "delete"},
                        "bisect": {"run"}, "submodule": {"foreach"}, "worktree": {"remove"}}
 GIT_CONFIG_READS = ["--get", "--get-all", "--get-regexp", "--get-urlmatch", "--list", "-l"]
-GIT_EXEC_FLAGS = ("--upload-pack", "--receive-pack", "--exec")
+GIT_EXEC_FLAGS = ["--upload-pack", "--receive-pack", "--exec"]
+GIT_CONFIG_WRITES = ["--unset", "--unset-all", "--add", "--replace-all", "--remove-section",
+                     "--rename-section", "--edit", "-e"]
 
 # Interpreter flags that neither run inline code nor load code from
 # elsewhere, and the ones among them that take a value.
@@ -140,24 +143,26 @@ def pathish(value):
 
 def path_values(args):
     """Every path-like string in `args`: plain arguments, `--opt=value`
-    values, and values glued to a short option (`-o../x`)."""
+    values, and every suffix of a short-option bundle, since any letter in
+    `-sC../x` may take the rest as its value."""
     out = []
     for arg in args:
-        if arg.startswith("--") and "=" in arg:
-            value = arg.split("=", 1)[1]
+        if arg.startswith("--"):
+            values = [arg.split("=", 1)[1]] if "=" in arg else []
         elif arg.startswith("-") and len(arg) > 2:
-            value = arg[2:]
+            values = [arg[k:] for k in range(2, len(arg))]
         else:
-            value = arg
-        if pathish(value):
-            out.append(value)
+            values = [arg]
+        out += [v for v in values if pathish(v)]
     return out
 
 
 def has_flag(args, flag):
-    """True if `flag` appears, long as `--x` or `--x=v`, short alone or bundled."""
+    """True if `flag` appears: long as `--x`, `--x=v` or any abbreviation git
+    and getopt accept (`--har` for `--hard`), short alone or bundled."""
     if flag.startswith("--"):
-        return any(a == flag or a.startswith(flag + "=") for a in args)
+        names = (a.split("=", 1)[0] for a in args)
+        return any(n.startswith("--") and len(n) > 2 and flag.startswith(n) for n in names)
     return any(re.fullmatch(r"-[A-Za-z]+", a) and flag[1] in a[1:] for a in args)
 
 
@@ -170,27 +175,32 @@ class Context:
     def resolve(self, path):
         return os.path.realpath(os.path.join(self.cwd, os.path.expanduser(path)))
 
+    def inside(self, resolved, allow_root=False):
+        """True if a resolved path is inside the repo and outside .git."""
+        if resolved == self.root:
+            return allow_root
+        git_dir = os.path.join(self.root, ".git")
+        return (resolved.startswith(self.root + os.sep)
+                and resolved != git_dir and not resolved.startswith(git_dir + os.sep))
+
     def in_repo(self, path, allow_root=False):
         """True if `path` resolves inside the repo and outside .git. The repo
-        root itself counts only with `allow_root`; a glob directly under it
-        always does, since a glob does not match .git."""
+        root itself counts only with `allow_root`. A glob counts when the
+        directory before it is inside the repo and every current match,
+        symlinks followed, is too; a glob does not match .git."""
         if not path or "{" in path or "$" in path:
             return False
         parts = path.split("/")
-        globbed = False
         for k, part in enumerate(parts):
             if GLOB.search(part):
                 if part.startswith(".") or ".." in parts[k + 1:]:
                     return False  # .* can match .., and */.. climbs anywhere
-                path = "/".join(parts[:k]) or ("/" if path.startswith("/") else ".")
-                globbed = True
-                break
-        resolved = self.resolve(path)
-        if resolved == self.root:
-            return allow_root or globbed
-        git_dir = os.path.join(self.root, ".git")
-        return (resolved.startswith(self.root + os.sep)
-                and resolved != git_dir and not resolved.startswith(git_dir + os.sep))
+                prefix = "/".join(parts[:k]) or ("/" if path.startswith("/") else ".")
+                if not self.inside(self.resolve(prefix), allow_root=True):
+                    return False
+                matches = glob.glob(os.path.join(self.cwd, os.path.expanduser(path)))
+                return all(self.inside(os.path.realpath(m), allow_root) for m in matches)
+        return self.inside(self.resolve(path), allow_root)
 
     def writable(self, path):
         if path in ("/dev/null", "/dev/stdout", "/dev/stderr"):
@@ -264,16 +274,69 @@ def option_values(args, names):
 
 
 def sed_script_ok(script):
-    """False if a sed script can execute a command or write a file: any `e`,
-    `w` or `W` left once substitutions, transliterations and regex addresses
-    are removed. Text after a/i/c is refused too, which is merely strict."""
-    def sub(m):
-        return "e" if set(m.group(2)) & {"e", "w", "W"} else ""
-    s = re.sub(r"s(.)(?:\\.|(?!\1).)*\1(?:\\.|(?!\1).)*\1([a-zA-Z0-9]*)", sub, script)
-    s = re.sub(r"y(.)(?:\\.|(?!\1).)*\1(?:\\.|(?!\1).)*\1", "", s)
-    s = re.sub(r"/(?:\\.|[^/])*/", "", s)
-    s = re.sub(r"\\(.)(?:\\.|(?!\1).)*\1", "", s)
-    return not re.search(r"[ewW]", s)
+    """False if a sed script can execute a command or write a file. Scans
+    left to right, skipping regex addresses, s and y bodies, and the text of
+    a, i, c, r and labels; any `e`, `w` or `W` command or s flag left over
+    refuses. Strict where unsure: a label containing those letters refuses."""
+    n = len(script)
+
+    def skip(i, delim, brackets):
+        """Index just past the delimiter closing a body starting at i."""
+        while i < n:
+            c = script[i]
+            if c == "\\":
+                i += 2
+                continue
+            if brackets and c == "[":
+                j = i + 1
+                if j < n and script[j] == "^":
+                    j += 1
+                if j < n and script[j] == "]":
+                    j += 1
+                while j < n and script[j] != "]":
+                    j += 1
+                i = j + 1
+                continue
+            if c == delim:
+                return i + 1
+            i += 1
+        return None
+
+    def to_end(i, stops="\n"):
+        while i < n and script[i] not in stops:
+            i += 1
+        return i
+
+    i = 0
+    while i is not None and i < n:
+        c = script[i]
+        if c == "/":
+            i = skip(i + 1, "/", True)
+        elif c == "\\":
+            i = skip(i + 2, script[i + 1], True) if i + 1 < n else None
+        elif c in "sy":
+            if i + 1 >= n or script[i + 1] in "\\\n":
+                return False
+            delim = script[i + 1]
+            i = skip(i + 2, delim, c == "s")
+            i = skip(i, delim, False) if i is not None else None
+            if i is None:
+                return False
+            if c == "s":
+                start = i
+                while i < n and script[i].isalnum():
+                    i += 1
+                if set(script[start:i]) & {"e", "w", "W"}:
+                    return False
+        elif c in "ewW":
+            return False
+        elif c in "aicrR#":
+            i = to_end(i + 1)
+        elif c in "btT:":
+            i = to_end(i + 1, ";\n")
+        else:
+            i += 1
+    return i is not None
 
 
 def awk_ok(args):
@@ -392,7 +455,7 @@ def git(ctx, args):
     sub, rest = args[i], args[i + 1:]
     if sub in GIT_PASS_SUBCOMMANDS:
         return None
-    if any(a.startswith(GIT_EXEC_FLAGS) for a in rest):
+    if any(has_flag(rest, f) for f in GIT_EXEC_FLAGS):
         return None
     if sub == "ls-remote" and has_flag(rest, "-u"):
         return None
@@ -410,6 +473,9 @@ def git(ctx, args):
     if words and words[0] in GIT_PASS_SUBACTIONS.get(sub, set()):
         return None
     if sub == "config":
+        if any(has_flag(rest, f) for f in GIT_CONFIG_WRITES) or words[:1] in (
+                ["set"], ["unset"], ["edit"], ["rename-section"], ["remove-section"]):
+            return None
         reads = any(has_flag(rest, f) for f in GIT_CONFIG_READS) or (words[:1] in (["get"],
                                                                                ["list"]))
         writes = len(positionals(rest, {"--file", "-f", "--type", "--default"})) != 1
@@ -440,6 +506,8 @@ def interpreter(ctx, name, args):
                 return f"{name} -m {module}"
             return None
         if arg in value_flags:
+            if i + 1 >= len(args) or args[i + 1].startswith("-"):
+                return None  # bash -o -c would take -c as the value
             i += 2
             continue
         if arg in flags or (kind == "shell" and SHELL_BUNDLE.match(arg) and arg != "-"):
@@ -451,6 +519,8 @@ def interpreter(ctx, name, args):
             return "repo tests node --test"
         return None  # reads the program from stdin
     script = args[i]
+    if any(c.isspace() for c in script):
+        return None
     return f"repo script {name} {script}" if ctx.in_repo(script) else None
 
 
@@ -495,18 +565,48 @@ def wrappers_ok(ctx, region, wrappers):
     return all(ctx.writable(p) for p in written)
 
 
+def symlink_targets_ok(ctx, args):
+    """A relative symlink target resolves from the link's directory, not the
+    current one, so check it from there."""
+    if has_flag(args, "-t") or has_flag(args, "--target-directory"):
+        return False
+    pos = positionals(args)
+    if not pos:
+        return False
+    if len(pos) == 1:
+        link_dir, targets = ctx.cwd, pos
+    else:
+        link = ctx.resolve(pos[-1])
+        link_dir = link if os.path.isdir(link) else os.path.dirname(link)
+        targets = pos[:-1]
+    for target in targets:
+        if GLOB.search(target) or "{" in target or "$" in target:
+            return False
+        resolved = os.path.realpath(os.path.join(link_dir, os.path.expanduser(target)))
+        if not ctx.inside(resolved):
+            return False
+    return True
+
+
 def write_command(ctx, name, args):
     paths = positionals(args)
     for arg in args:
         if arg.startswith("--") and "=" in arg:
             paths.append(arg.split("=", 1)[1])
         elif arg.startswith("-") and not arg.startswith("--") and len(arg) > 2:
-            if arg[1] in "tS":
-                paths.append(arg[2:])  # -t../dir, -S~
-            elif "/" in arg or "~" in arg:
+            if "/" in arg or "~" in arg or ".." in arg:
                 return None
+            for k, letter in enumerate(arg[1:-1], 1):
+                if letter in "tS":
+                    paths.append(arg[k + 1:])  # -vtdir: the rest is -t's value
+                    break
     if name == "chmod" and not any(a.startswith("--reference") for a in args):
         paths = paths[1:]  # the mode
+    if name == "ln" and (has_flag(args, "-s") or has_flag(args, "--symbolic")):
+        if not symlink_targets_ok(ctx, args):
+            return None
+        targets = positionals(args)[:-1] or positionals(args)
+        paths = [p for p in paths if p not in targets]  # checked from the link's directory
     check = ctx.writable if name in WRITE_ANYWHERE_SAFE else ctx.in_repo
     return f"repo write {name}" if all(check(p) for p in paths) else None
 
@@ -530,6 +630,8 @@ def judge_segment(ctx, tokens):
     name, args = words[0], words[1:]
     if ASSIGNMENT.match(name) or any(c.isspace() for c in name):
         return None
+    if not ctx.in_repo(ctx.cwd, allow_root=True) and name not in READ_ONLY | {"cd", "xargs"}:
+        return None  # after a cd out of the repo, only reads
     base = os.path.basename(name)
 
     if is_godot(name):
