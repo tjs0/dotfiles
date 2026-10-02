@@ -35,23 +35,19 @@ A project's own AGENTS.md or CLAUDE.md wins where it disagrees with this file.
 - Review a completed substantial feature once. Add intermediate independent
   reviews for consequential risks or uncertain interfaces, rather than
   automatically reviewing every implementation task.
-- Set each worker's model and reasoning effort explicitly when supported:
-  GPT-6.1 Sol with medium effort for ordinary implementation; GPT-6 Luna
-  with low effort for narrow searches and straightforward preflight checks;
-  GPT-6.1 Sol with high effort for difficult debugging or consequential
-  reviews. Escalate when the cheaper configuration cannot do the task well.
-  Use an available supported model if the preferred model is unavailable.
-- Spawn workers with `fork_turns="none"` when supported. Supply a concise
-  brief with the objective, relevant paths, constraints, acceptance criteria,
-  and required verification. Pass additional context only when needed.
+- Set each worker's model and reasoning effort explicitly when supported,
+  from the model choices in your agent's own section. Escalate when the
+  cheaper configuration cannot do the task well.
+- Spawn workers without your conversation history when supported. Supply
+  a concise brief with the objective, relevant paths, constraints,
+  acceptance criteria, and required verification. Pass additional context
+  only when needed.
 - Reuse a suitable existing worker for related follow-ups. Avoid spawning
   another agent solely to repeat work already completed.
 - While workers run, perform useful independent work; don't wait while
-  you have any. When idle with workers outstanding, call `wait_agent` with
-  `timeout_ms` 600000-900000; it returns as soon as a worker finishes, so a
-  long timeout costs no latency. Never poll in shorter intervals. After a
-  timeout, wait again without status-only model work or repeated status
-  queries.
+  you have any. When idle with workers outstanding, wait in long blocking
+  stretches, never short polls. After a timeout, wait again without
+  status-only model work or repeated status queries.
 - Don't poll long shell commands with repeated sleeps. Run a long test
   suite in the foreground under `timeout`, or hand it to a worker and wait
   on that worker.
