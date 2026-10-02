@@ -29,9 +29,21 @@ A project's own AGENTS.md or CLAUDE.md wins where it disagrees with this file.
 
 ## Efficient agent execution
 
-- These preferences override skill defaults that require delegation or a
-  separate review after every task. Keep required verification and use
-  focused checks appropriate to the change.
+- These preferences override skill defaults, including these superpowers
+  rules. Keep required verification and use focused checks appropriate to
+  the change.
+  - Brainstorming: present the whole design in one message, not one
+    question per message or an approval after each section.
+  - Execution: selective delegation, even when a plan's header names
+    subagent-driven-development as a required sub-skill.
+  - Review: review a completed feature once, as below, not a task review
+    after every task.
+  - Worker models: the model choices in your agent's own section, not the
+    cheapest tier that fits.
+  - Waiting on workers: the waiting rule below, not short waits with a
+    status line between them.
+  - Skill use: invoke a skill when it covers the task. A question or a
+    trivial edit that no skill covers needs no skill check.
 - Review a completed substantial feature once. Add intermediate independent
   reviews for consequential risks or uncertain interfaces, rather than
   automatically reviewing every implementation task.

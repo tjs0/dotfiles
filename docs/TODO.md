@@ -5,6 +5,11 @@
   Antigravity section.
 - A model-backed agy hook for commands `agent-approve` passes on (inline
   code, `$` expansion), so they need not fall through to a prompt.
+- Replace the commit-commands plugin with an own commit skill in
+  `agent-skills/` (conventional prefixes, no attribution, linear history,
+  one step at a time) if anthropics/claude-plugins-official#1545 stays
+  unfixed: `/commit-push-pr` allowlists a nonexistent `git checkout
+  --branch` and both commands batch dependent git steps into one message.
 - When obra/superpowers#2247 is fixed upstream, drop
   `.bin/agy-superpowers-rules`, its test, README section and the generated
   `superpowers-bootstrap` plugin, or agy gets the bootstrap twice.
