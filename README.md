@@ -268,12 +268,17 @@ Antigravity, in `~/.gemini/antigravity-cli/settings.json`:
     "ask": [ "command(git push)" ],
     "allow": [
       "command(git)",
-      "command(tools/run_tests.sh)",
-      "command(tools/lint.sh)",
-      "command(tools/sim.sh)",
       "command(godot)",
+      "command(gdformat)",
+      "command(gdlint)",
       "command(timeout)",
-      "command(xvfb-run)"
+      "command(xvfb-run)",
+      "command(scripts/test.sh)",
+      "command(./scripts/test.sh)",
+      "command(cd)",
+      "command(ls)",
+      "command(grep)",
+      "command(python3)"
     ]
   }
 ```
@@ -294,12 +299,26 @@ Antigravity, in `~/.gemini/antigravity-cli/settings.json`:
 - Rules take the form `action(target)`, `command(...)` matches by prefix, and
   precedence is deny, then ask, then allow.
 - A `command(...)` allow rule runs the command outside the sandbox without
-  asking. `.git` is read-only in the sandbox, so without `command(git)` every commit, rebase or checkout asks for a bypass; the ask
-  rule still catches `git push`. Godot runs, including the cag test gate,
-  also ask for a bypass in the sandbox, so the Godot entry points and the
-  `timeout` and `xvfb-run` wrappers the project rules require are allowed.
-  Those two wrap any command, but the Godot guard hook still sees every
+  asking. `.git` is read-only in the sandbox, so without `command(git)` every
+  commit, rebase or checkout asks for a bypass; the ask rule still catches
+  `git push`. Godot runs, including the test gates, also ask for a bypass in
+  the sandbox, so the Godot entry points and the project scripts are allowed.
+  The snippet shows one script; list each project script (`test`, `lint`,
+  `mutate`, `sim`, under `scripts/` and `tools/`) both with and without the
+  leading `./`, and the everyday read-only and file commands the agent chains
+  with them.
+- agy strips a leading `timeout` and judges the command it wraps, so
+  `command(timeout)` does not approve `timeout 60s ./scripts/test.sh`; the
+  script needs its own rule. The Godot guard hook still sees every
   `run_command`.
+- Use plain prefix rules for scripts. A `regex:` rule such as
+  `command(regex:\./scripts/test\.sh)` still asked for
+  `./scripts/test.sh tests/foo_test.gd`.
+- Each part of a chained command is checked separately, so
+  `cd x && ./scripts/test.sh` asks unless `cd` is allowed too.
+- At a prompt, approve once rather than "allow always" for a script: agy pins
+  that rule to the exact arguments, so it never matches again. Add the
+  general prefix rule to `settings.json` instead.
 
 `agy -p "/config"` prints every effective setting, which catches a misspelled
 key. `agy -p` cannot prompt: anything that needs approval is denied, and

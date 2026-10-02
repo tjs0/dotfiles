@@ -7,6 +7,10 @@
   `agentMode: "accept-edits"` (`echo hi > sbx.txt` runs with no prompt). If it
   stays read-only, the README's agy permissions note is wrong and prompt-free
   writes need `toolPermission: "always-proceed"`, which drops the sandbox.
+- Confirm agy's prefix rules for scripts: in a fresh session,
+  `timeout 60s ./scripts/test.sh <one test>` runs with no prompt. If it still
+  asks, rule matching is not by word prefix and the README's agy section needs
+  correcting.
 - When obra/superpowers#2247 is fixed upstream, drop
   `.bin/agy-superpowers-rules`, its test, README section and the generated
   `superpowers-bootstrap` plugin, or agy gets the bootstrap twice.
