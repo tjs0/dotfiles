@@ -13,7 +13,9 @@ trap 'rm -rf "$tmp"' EXIT
 repo="$tmp/repo"
 outside="$tmp/outside"
 other="$tmp/other"
-mkdir -p "$repo/scripts" "$repo/sub" "$outside" "$other"
+home="$tmp/home"
+handoffs="$home/.local/state/agent-handoffs"
+mkdir -p "$repo/scripts" "$repo/sub" "$outside" "$other" "$handoffs"
 git -C "$repo" init -q
 git -C "$other" init -q
 printf '#!/bin/sh\necho hi\n' > "$repo/scripts/test.sh"
@@ -28,7 +30,7 @@ decide() {
   local cwd="${2:-$repo}" out
   out="$(jq -nc --arg c "$1" --arg cwd "$cwd" --arg ws "$repo" '{
     toolCall: {name: "run_command", args: {CommandLine: $c, Cwd: $cwd}},
-    workspacePaths: [$ws], artifactDirectoryPath: "/nonexistent/artifacts"}' | "$hook")"
+    workspacePaths: [$ws], artifactDirectoryPath: "/nonexistent/artifacts"}' | HOME="$home" "$hook")"
   if [ -z "$out" ]; then echo pass; else jq -r .decision <<<"$out"; fi
 }
 
@@ -75,6 +77,16 @@ check "$(decide 'echo hi > out.txt 2>&1')" allow "redirect inside the repo"
 check "$(decide 'echo hi > /etc/x')" pass "redirect outside the repo"
 check "$(decide 'echo hi >> /dev/null')" allow "redirect to /dev/null"
 check "$(decide 'cp x /tmp/y')" allow "write to /tmp"
+check "$(decide 'mkdir -p ~/.local/state/agent-handoffs/done')" allow "mkdir in handoffs"
+check "$(decide 'mv ~/.local/state/agent-handoffs/a.md ~/.local/state/agent-handoffs/done/')" allow "mv within handoffs"
+check "$(decide "mv \"$handoffs/a.md\" \"$handoffs/done/\"")" allow "mv within handoffs, absolute"
+check "$(decide 'cat > ~/.local/state/agent-handoffs/a.md <<'"'EOF'"'
+x
+EOF')" allow "heredoc into handoffs"
+check "$(decide 'mv ~/.local/state/agent-handoffs/a.md ~/x')" pass "mv out of handoffs"
+check "$(decide 'mv ~/.local/state/agent-handoffs/../x.md ~/.local/state/agent-handoffs/')" pass "mv from beside handoffs"
+check "$(decide 'rm ~/.local/state/agent-handoffs/a.md')" pass "rm in handoffs"
+check "$(decide 'mv ~root/.local/state/agent-handoffs/a ~/.local/state/agent-handoffs/')" pass "another user's tilde"
 check "$(decide 'hostname 2>/dev/null')" allow "fd number before a redirect is not an argument"
 check "$(decide 'cd / && echo x >&2')" allow "fd duplication is not a file"
 check "$(decide "sed -i 's/a/b/' f")" allow "sed -i inside the repo"
@@ -227,6 +239,11 @@ check "$(decide 'git config --unset core.hooksPath')" pass "git config --unset"
 check "$(decide 'bash -o -c "echo hi"')" pass "bash -o swallowing -c"
 check "$(decide 'bash -o -c tool.sh')" pass "bash -o value that is a flag"
 check "$(decide 'bash -eu -o pipefail scripts/test.sh')" allow "bash -eu -o pipefail"
+
+# A quoted ~ stays literal: a ./~ symlink out of the repo must not pass.
+ln -s "$outside" "$repo/~"
+check "$(decide "mv '~/.local/state/agent-handoffs/a' ~/.local/state/agent-handoffs/b")" pass "literal ~ dir escaping the repo"
+rm "$repo/~"
 
 # Scope
 check "$(decide 'ls' "$outside")" pass "cwd outside any git repo"

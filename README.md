@@ -186,8 +186,9 @@ stripped, is one of:
   `pull` pass.
 - a write (`rm`, `mv`, `cp`, `install`, `mkdir`, `touch`, `ln`, `chmod`,
   `tee`, `sed -i`, output redirects) whose every path resolves, symlinks
-  followed, inside the repo and outside `.git`. `/tmp`, `/dev/null` and agy's
-  artifact directory also count. Untracked and ignored files in the repo
+  followed, inside the repo and outside `.git`. For `mv`, `cp`, `install`,
+  `mkdir`, `tee` and redirects, `/tmp`, `/dev/null`, agy's artifact directory
+  and `~/.local/state/agent-handoffs/` (`STATE_DIRS`) also count. Untracked and ignored files in the repo
   count too, though git cannot bring them back. The repo root itself does
   not (`rm -rf .`), but a glob directly under it can (`rm -rf *`): a glob
   counts when every current match, symlinks followed, is inside the repo.
@@ -339,7 +340,9 @@ Antigravity, in `~/.gemini/antigravity-cli/settings.json`:
       "command(cd)",
       "command(ls)",
       "command(grep)",
-      "command(python3)"
+      "command(python3)",
+      "read_file(/home/tyler/.local/state/agent-handoffs)",
+      "write_file(/home/tyler/.local/state/agent-handoffs)"
     ]
   }
 ```
@@ -359,6 +362,10 @@ Antigravity, in `~/.gemini/antigravity-cli/settings.json`:
   `~/.cache`, `~/.npm`, `~/.cargo` and `~/.rustup` are writable.
 - Rules take the form `action(target)`, `command(...)` matches by prefix, and
   precedence is deny, then ask, then allow.
+- `read_file(<absolute path>)` and `write_file(<absolute path>)` cover agy's
+  own file tools under that directory; the handoff skills write there, outside
+  any workspace. Shell moves there (`handoff-resume` retiring a file to
+  `done/`) need the command approver.
 - A `command(...)` allow rule runs the command outside the sandbox without
   asking. `.git` is read-only in the sandbox, so without `command(git)` every
   commit, rebase or checkout asks for a bypass; the ask rule still catches

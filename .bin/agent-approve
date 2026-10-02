@@ -12,7 +12,7 @@ every simple command in the line is one of:
   git           any git subcommand except the ones that destroy history,
                 discard uncommitted work or push (GIT_PASS_*)
   repo write    rm, mv, cp, ... whose every path resolves inside the repo,
-                outside .git, or under /tmp
+                outside .git, or for some under /tmp or a STATE_DIRS entry
   repo tool     an executable or interpreter script inside the repo, or a
                 build tool's build/test subcommand (BUILD_TOOLS)
 
@@ -76,8 +76,10 @@ DANGEROUS_ENV = re.compile(
 
 WRITE_COMMANDS = {"rm", "rmdir", "mv", "cp", "install", "mkdir", "touch", "ln", "chmod",
                   "tee", "truncate"}
-# Write commands whose destinations may also be /tmp or /dev/null.
-WRITE_ANYWHERE_SAFE = {"tee", "cp", "mv", "install"}
+# Write commands whose paths may also be /tmp, /dev/null or a STATE_DIRS entry.
+WRITE_ANYWHERE_SAFE = {"tee", "cp", "mv", "install", "mkdir"}
+# Agent state outside any repo that skills write to: handoff files.
+STATE_DIRS = ["~/.local/state/agent-handoffs"]
 
 GIT_PASS_SUBCOMMANDS = {"push", "clean", "restore", "filter-branch", "filter-repo",
                         "send-email", "daemon", "difftool", "mergetool", "clone",
@@ -207,9 +209,17 @@ class Context:
             return True
         if self.in_repo(path):
             return True
-        if not path or "{" in path or "$" in path or path.startswith("~") or GLOB.search(path):
+        if not path or "{" in path or "$" in path or GLOB.search(path):
             return False
-        resolved = self.resolve(path)
+        if path.startswith("~"):
+            # The tokenizer drops quotes, and a quoted ~ stays literal, so the
+            # path must be safe both expanded and as a directory named ~.
+            literal = os.path.realpath(os.path.join(self.cwd, path))
+            if not path.startswith("~/") or not (self.inside(literal) or self.safe(literal)):
+                return False
+        return self.safe(self.resolve(path))
+
+    def safe(self, resolved):
         return any(resolved == d or resolved.startswith(d + os.sep) for d in self.safe_dirs)
 
     def paths_in_repo(self, args):
@@ -690,6 +700,7 @@ def judge(event):
         return None
 
     safe = [os.path.realpath(tempfile.gettempdir())]
+    safe += [os.path.realpath(os.path.expanduser(d)) for d in STATE_DIRS]
     if event.get("artifactDirectoryPath"):
         safe.append(os.path.realpath(event["artifactDirectoryPath"]))
     ctx = Context(root, os.path.realpath(cwd), safe)
