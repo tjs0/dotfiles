@@ -108,3 +108,6 @@ delivery = "system"
 [theme]
 name = "catppuccin"
 auto_switch = false
+
+[ui.sound]
+enabled = false
