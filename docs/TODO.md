@@ -3,6 +3,8 @@
 - Codex parity, steps that need me: trust the Godot guard (`/hooks` in the
   TUI); apply the Codex permission settings from the README's Codex and
   Antigravity section.
+- A model-backed agy hook for commands `agent-approve` passes on (inline
+  code, `$` expansion), so they need not fall through to a prompt.
 - When obra/superpowers#2247 is fixed upstream, drop
   `.bin/agy-superpowers-rules`, its test, README section and the generated
   `superpowers-bootstrap` plugin, or agy gets the bootstrap twice.
