@@ -86,6 +86,12 @@ EOF')" allow "heredoc into handoffs"
 check "$(decide 'mv ~/.local/state/agent-handoffs/a.md ~/x')" pass "mv out of handoffs"
 check "$(decide 'mv ~/.local/state/agent-handoffs/../x.md ~/.local/state/agent-handoffs/')" pass "mv from beside handoffs"
 check "$(decide 'rm ~/.local/state/agent-handoffs/a.md')" pass "rm in handoffs"
+check "$(decide 'mkdir -p ~/.local/state/agent-afk-logs')" allow "mkdir afk logs"
+check "$(decide 'cat > ~/.local/state/agent-afk-logs/a.md <<'"'EOF'"'
+# AFK
+EOF')" allow "heredoc into afk logs"
+check "$(decide 'tee -a ~/.local/state/agent-afk-logs/a.md')" allow "tee into afk logs"
+check "$(decide 'rm ~/.local/state/agent-afk-logs/a.md')" pass "rm in afk logs"
 check "$(decide 'mv ~root/.local/state/agent-handoffs/a ~/.local/state/agent-handoffs/')" pass "another user's tilde"
 check "$(decide 'hostname 2>/dev/null')" allow "fd number before a redirect is not an argument"
 check "$(decide 'cd / && echo x >&2')" allow "fd duplication is not a file"

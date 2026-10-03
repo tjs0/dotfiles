@@ -78,8 +78,8 @@ WRITE_COMMANDS = {"rm", "rmdir", "mv", "cp", "install", "mkdir", "touch", "ln", 
                   "tee", "truncate"}
 # Write commands whose paths may also be /tmp, /dev/null or a STATE_DIRS entry.
 WRITE_ANYWHERE_SAFE = {"tee", "cp", "mv", "install", "mkdir"}
-# Agent state outside any repo that skills write to: handoff files.
-STATE_DIRS = ["~/.local/state/agent-handoffs"]
+# Agent state outside any repo that skills write to: handoff files and AFK logs.
+STATE_DIRS = ["~/.local/state/agent-handoffs", "~/.local/state/agent-afk-logs"]
 
 GIT_PASS_SUBCOMMANDS = {"push", "clean", "restore", "filter-branch", "filter-repo",
                         "send-email", "daemon", "difftool", "mergetool", "clone",
