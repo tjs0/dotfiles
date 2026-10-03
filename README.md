@@ -220,15 +220,6 @@ permission rules decide, so the `git push` ask rule still applies. The
 approval reason starts with `agent-approve:` and names the rule.
 `tests/agent-approve-test.sh` covers each rule against a scratch repo.
 
-An approval does not let a command leave the sandbox: agy asks before every
-unsandboxed run that its own `command(...)` allow rules do not cover, whatever
-the hook answered. When every simple command in the line matches one of those
-rules in `~/.gemini/antigravity-cli/settings.json` (whole leading words for a
-prefix rule, the whole command for `regex:`, after a leading `timeout`), the
-approval also sets `"overwrite": {"BypassSandbox": true}`, so a `git commit`
-skips its doomed sandboxed attempt. Any other approved line runs in the
-sandbox; escalating it would turn a silent sandboxed run into a prompt.
-
 `~/.gemini/config/hooks.json`, as a top-level named hook:
 
 ```json
@@ -356,33 +347,17 @@ approvals_reviewer = "auto_review"
 
 Antigravity: `antigravity/settings.json` above. Its key settings:
 
-- `proceed-in-sandbox` auto-approves commands that run in the terminal
-  sandbox and asks only when the agent wants to bypass it. The default,
-  `request-review`, asks for every command.
-- `enableTerminalSandbox` turns the sandbox on. Without it,
-  `proceed-in-sandbox` has nothing to run commands in and every command asks.
-- `sandboxAllowNetwork`: the sandbox blocks network by default, so `curl`,
-  package installs and `git fetch` would each ask for a bypass.
+- `enableTerminalSandbox: false` turns off the terminal sandbox.
+- `toolPermission: "request-review"`: the hook's approval runs the command,
+  everything else asks, and the `git push` ask rule still applies.
 - `agentMode` is the persisted startup mode (`default`, `accept-edits`,
   `plan`; also `/config` or `--mode`). `accept-edits` auto-approves file
-  edits. In `default` mode the sandbox mounts the workspace read-only, so any
-  command that writes there fails and asks for a bypass.
-- Inside the sandbox, `.git`, `~/.config` and `~/.ssh` are read-only; `/tmp`,
-  `~/.cache`, `~/.npm`, `~/.cargo` and `~/.rustup` are writable.
+  edits.
 - Rules take the form `action(target)`, `command(...)` matches by prefix, and
   precedence is deny, then ask, then allow.
 - `read_file(<absolute path>)` and `write_file(<absolute path>)` cover agy's
   own file tools under that directory: the handoff and `afk` skills write
   outside any workspace, and `~/dotfiles` is editable from every session.
-- A `command(...)` allow rule is the only thing that approves running a
-  command outside the sandbox without asking; the command approver's answer
-  does not. `.git` is read-only in the sandbox, so without `command(git)`
-  every commit, rebase or checkout asks for a bypass; the ask rule still
-  catches `git push`. Godot runs, including the test gates, also ask for a
-  bypass in the sandbox, so the Godot entry points are allowed, and so is
-  every `.sh` script under a relative path, with or without a leading `./`
-  (`command(regex:(\./)?([\w-][\w.-]*/)*[\w-][\w.-]*\.sh( .*)?)`; no
-  segment starts with a dot, so `..` is out).
 - A `regex:` rule must match the whole command, arguments included, so end it
   with `( .*)?`: `command(regex:\./scripts/test\.sh)` asks for
   `./scripts/test.sh tests/foo_test.gd`.

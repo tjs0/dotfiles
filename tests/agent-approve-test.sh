@@ -266,23 +266,4 @@ check "$(echo 'not json' | "$hook"; echo "rc=$?")" "rc=0" "bad input exits 0"
 git -C "$home" init -q dotfiles 2>/dev/null || { mkdir -p "$home/dotfiles"; git -C "$home/dotfiles" init -q; }
 check "$(decide 'rm x' "$home/dotfiles")" allow "~/dotfiles outside the session workspace"
 
-# Escalation: BypassSandbox only when agy's allow rules cover every command.
-escalates() {
-  jq -nc --arg c "$1" --arg r "$repo" '{toolCall: {name: "run_command", args: {CommandLine: $c, Cwd: $r}},
-    workspacePaths: [$r]}' | HOME="$home" "$hook" | jq -r '.overwrite.BypassSandbox // false'
-}
-mkdir -p "$home/.gemini/antigravity-cli"
-cat > "$home/.gemini/antigravity-cli/settings.json" <<'JSON'
-{"permissions": {"allow": ["command(git)", "command(tail)", "command(ca)", "read_file(/x)",
-  "command(regex:(\\./)?([\\w-][\\w.-]*/)*[\\w-][\\w.-]*\\.sh( .*)?)"]}}
-JSON
-check "$(escalates 'git commit -m x')" true "git escalates"
-check "$(escalates 'timeout 60s scripts/test.sh a b 2>&1 | tail -5')" true "script via regex rule, timeout stripped"
-check "$(escalates 'rm x')" false "write without an allow rule stays sandboxed"
-check "$(escalates 'git add x && rm x')" false "one uncovered command keeps the line sandboxed"
-check "$(escalates 'cat x')" false "prefix rule matches whole words"
-check "$(escalates 'scripts/../escape.sh')" false "regex rule refuses .. segments"
-rm "$home/.gemini/antigravity-cli/settings.json"
-check "$(escalates 'git status')" false "no settings, no escalation"
-
 exit "$fail"

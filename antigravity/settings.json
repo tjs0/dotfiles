@@ -2,7 +2,6 @@
   "agentMode": "accept-edits",
   "artifactReviewPolicy": "agent-decides",
   "editorMode": "vim",
-  "enableTerminalSandbox": true,
   "permissions": {
     "allow": [
       "command(awk)",
@@ -50,8 +49,6 @@
       "command(git push)"
     ]
   },
-  "sandboxAllowNetwork": true,
-  "toolPermission": "proceed-in-sandbox",
   "trustedWorkspaces": [
     "/home/tyler/temp",
     "/home/tyler/code/cag",
