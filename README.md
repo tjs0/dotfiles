@@ -357,7 +357,8 @@ Antigravity: `antigravity/settings.json` above. Its key settings:
   precedence is deny, then ask, then allow.
 - `read_file(<absolute path>)` and `write_file(<absolute path>)` cover agy's
   own file tools under that directory: the handoff and `afk` skills write
-  outside any workspace, and `~/dotfiles` is editable from every session.
+  outside any workspace, and `~/dotfiles` and `~/.gemini` are accessible from
+  every session.
 - A `regex:` rule must match the whole command, arguments included, so end it
   with `( .*)?`: `command(regex:\./scripts/test\.sh)` asks for
   `./scripts/test.sh tests/foo_test.gd`.

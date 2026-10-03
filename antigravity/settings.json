@@ -27,7 +27,7 @@
       "command(godot)",
       "command(/home/tyler/.local/bin/godot)",
       "command(xvfb-run)",
-      "command(regex:(\\./)?([\\w-][\\w.-]*/)*[\\w-][\\w.-]*\\.sh( .*)?)",
+      "command(regex:(bash )?(\\./)?([\\w-][\\w.-]*/)*[\\w-][\\w.-]*\\.sh( .*)?)",
       "read_url(antigravity.google)",
       "write_file(/home/tyler/.local/share/godot)",
       "write_file(/home/tyler/.cache/godot)",
@@ -40,10 +40,15 @@
       "read_file(/home/tyler/.local/state/agent-afk-logs)",
       "write_file(/home/tyler/.local/state/agent-afk-logs)",
       "command(strings)",
-      "command(bash /home/tyler/dotfiles/tests/agent-approve-test.sh)",
       "command(cd)",
       "read_file(/home/tyler/dotfiles)",
-      "write_file(/home/tyler/dotfiles)"
+      "write_file(/home/tyler/dotfiles)",
+      "read_file(/home/tyler/.gemini)",
+      "write_file(/home/tyler/.gemini)",
+      "command(agy)",
+      "command(/home/tyler/.local/bin/agy)",
+      "command(/home/tyler/.bin)",
+      "command(/home/tyler/dotfiles/.bin)"
     ],
     "ask": [
       "command(git push)"
