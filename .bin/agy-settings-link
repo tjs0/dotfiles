@@ -1,0 +1,17 @@
+#!/bin/sh
+# Antigravity PreInvocation hook: keeps ~/.gemini/antigravity-cli/settings.json
+# a symlink to the tracked copy in dotfiles. agy saves settings by atomic
+# rename, which replaces the symlink with a regular file; this moves that file
+# over the tracked copy, so agy's own changes ("always allow", trusting a
+# folder) show up as a git diff, and restores the link. Always prints {}.
+set -u
+live="$HOME/.gemini/antigravity-cli/settings.json"
+tracked="$HOME/dotfiles/antigravity/settings.json"
+
+if [ -f "$tracked" ] && [ "$(readlink "$live")" != "$tracked" ]; then
+  if [ -f "$live" ] && [ ! -L "$live" ]; then
+    mv -f "$live" "$tracked"
+  fi
+  ln -sfn "$tracked" "$live"
+fi
+printf '{}\n'

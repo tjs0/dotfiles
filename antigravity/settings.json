@@ -1,0 +1,62 @@
+{
+  "agentMode": "accept-edits",
+  "artifactReviewPolicy": "agent-decides",
+  "editorMode": "vim",
+  "enableTerminalSandbox": true,
+  "permissions": {
+    "allow": [
+      "command(awk)",
+      "command(cat)",
+      "command(diff)",
+      "command(echo)",
+      "command(find)",
+      "command(git)",
+      "command(grep)",
+      "command(head)",
+      "command(ls)",
+      "command(rg)",
+      "command(sed)",
+      "command(sort)",
+      "command(tail)",
+      "command(timeout)",
+      "command(wc)",
+      "command(xargs)",
+      "command(python)",
+      "command(python3)",
+      "command(gdformat)",
+      "command(gdlint)",
+      "command(godot)",
+      "command(/home/tyler/.local/bin/godot)",
+      "command(xvfb-run)",
+      "command(regex:(\\./)?([\\w-][\\w.-]*/)*[\\w-][\\w.-]*\\.sh( .*)?)",
+      "read_url(antigravity.google)",
+      "write_file(/home/tyler/.local/share/godot)",
+      "write_file(/home/tyler/.cache/godot)",
+      "read_file(/home/tyler/.local/bin)",
+      "command(/home/tyler/.local/bin/gdformat)",
+      "read_file(/home/tyler/.local/state/agent-handoffs)",
+      "write_file(/home/tyler/.local/state/agent-handoffs)",
+      "command(which)",
+      "command(mkdir)",
+      "read_file(/home/tyler/.local/state/agent-afk-logs)",
+      "write_file(/home/tyler/.local/state/agent-afk-logs)",
+      "command(strings)",
+      "command(bash /home/tyler/dotfiles/tests/agent-approve-test.sh)",
+      "command(cd)",
+      "read_file(/home/tyler/dotfiles)",
+      "write_file(/home/tyler/dotfiles)"
+    ],
+    "ask": [
+      "command(git push)"
+    ]
+  },
+  "sandboxAllowNetwork": true,
+  "toolPermission": "proceed-in-sandbox",
+  "trustedWorkspaces": [
+    "/home/tyler/temp",
+    "/home/tyler/code/cag",
+    "/home/tyler/code/drek",
+    "/home/tyler/dotfiles"
+  ],
+  "vimInsertFirst": true
+}

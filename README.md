@@ -315,9 +315,26 @@ agent's models, tools, or parameters goes in that agent's own file.
 Claude Code is the primary agent; Codex and Antigravity get the same
 instructions, skills, and Godot guard through the sections above. Their
 machine-local config (`~/.codex/config.toml`, `~/.codex/hooks.json`,
-`~/.gemini/antigravity-cli/settings.json`, `~/.gemini/config/hooks.json`) is
-not tracked here: Codex writes per-machine trust state and hook hashes into
-`config.toml`.
+`~/.gemini/config/hooks.json`) is not tracked here: Codex writes per-machine
+trust state and hook hashes into `config.toml`.
+
+agy's settings are tracked in `antigravity/settings.json`, symlinked into
+place:
+
+```
+ln -sfn ~/dotfiles/antigravity/settings.json ~/.gemini/antigravity-cli/settings.json
+```
+
+agy saves settings by atomic rename ("allow always", trusting a folder,
+`/config`), which replaces the symlink with a regular file.
+`.bin/agy-settings-link`, a `PreInvocation` hook, moves that file over the
+tracked copy and restores the link, so agy's own changes show up as a git
+diff here. `tests/agy-settings-link-test.sh` covers it. In
+`~/.gemini/config/hooks.json`:
+
+```json
+  "settings-link": { "PreInvocation": [ { "type": "command", "command": "~/.bin/agy-settings-link", "timeout": 10 } ] }
+```
 
 Context7 docs lookup, which Claude gets from its plugin, is a plain remote MCP
 server. It works without logging in, at lower rate limits:
@@ -337,35 +354,7 @@ sandbox_mode = "workspace-write"
 approvals_reviewer = "auto_review"
 ```
 
-Antigravity, in `~/.gemini/antigravity-cli/settings.json`:
-
-```json
-  "toolPermission": "proceed-in-sandbox",
-  "enableTerminalSandbox": true,
-  "sandboxAllowNetwork": true,
-  "agentMode": "accept-edits",
-  "permissions": {
-    "ask": [ "command(git push)" ],
-    "allow": [
-      "command(git)",
-      "command(godot)",
-      "command(gdformat)",
-      "command(gdlint)",
-      "command(timeout)",
-      "command(xvfb-run)",
-      "command(scripts/test.sh)",
-      "command(./scripts/test.sh)",
-      "command(cd)",
-      "command(ls)",
-      "command(grep)",
-      "command(python3)",
-      "read_file(/home/tyler/.local/state/agent-handoffs)",
-      "write_file(/home/tyler/.local/state/agent-handoffs)",
-      "read_file(/home/tyler/.local/state/agent-afk-logs)",
-      "write_file(/home/tyler/.local/state/agent-afk-logs)"
-    ]
-  }
-```
+Antigravity: `antigravity/settings.json` above. Its key settings:
 
 - `proceed-in-sandbox` auto-approves commands that run in the terminal
   sandbox and asks only when the agent wants to bypass it. The default,
@@ -383,30 +372,29 @@ Antigravity, in `~/.gemini/antigravity-cli/settings.json`:
 - Rules take the form `action(target)`, `command(...)` matches by prefix, and
   precedence is deny, then ask, then allow.
 - `read_file(<absolute path>)` and `write_file(<absolute path>)` cover agy's
-  own file tools under that directory; the handoff and `afk` skills write
-  there, outside any workspace. Shell moves there (`handoff-resume` retiring a file to
-  `done/`) need the command approver.
-- A `command(...)` allow rule runs the command outside the sandbox without
-  asking. `.git` is read-only in the sandbox, so without `command(git)` every
-  commit, rebase or checkout asks for a bypass; the ask rule still catches
-  `git push`. Godot runs, including the test gates, also ask for a bypass in
-  the sandbox, so the Godot entry points and the project scripts are allowed.
-  The snippet shows one script; list each project script (`test`, `lint`,
-  `mutate`, `sim`, under `scripts/` and `tools/`) both with and without the
-  leading `./`, and the everyday read-only and file commands the agent chains
-  with them.
+  own file tools under that directory: the handoff and `afk` skills write
+  outside any workspace, and `~/dotfiles` is editable from every session.
+- A `command(...)` allow rule is the only thing that approves running a
+  command outside the sandbox without asking; the command approver's answer
+  does not. `.git` is read-only in the sandbox, so without `command(git)`
+  every commit, rebase or checkout asks for a bypass; the ask rule still
+  catches `git push`. Godot runs, including the test gates, also ask for a
+  bypass in the sandbox, so the Godot entry points are allowed, and so is
+  every `.sh` script under a relative path, with or without a leading `./`
+  (`command(regex:(\./)?([\w-][\w.-]*/)*[\w-][\w.-]*\.sh( .*)?)`; no
+  segment starts with a dot, so `..` is out).
+- A `regex:` rule must match the whole command, arguments included, so end it
+  with `( .*)?`: `command(regex:\./scripts/test\.sh)` asks for
+  `./scripts/test.sh tests/foo_test.gd`.
 - agy strips a leading `timeout` and judges the command it wraps, so
   `command(timeout)` does not approve `timeout 60s ./scripts/test.sh`; the
   script needs its own rule. The Godot guard hook still sees every
   `run_command`.
-- Use plain prefix rules for scripts. A `regex:` rule such as
-  `command(regex:\./scripts/test\.sh)` still asked for
-  `./scripts/test.sh tests/foo_test.gd`.
 - Each part of a chained command is checked separately, so
   `cd x && ./scripts/test.sh` asks unless `cd` is allowed too.
 - At a prompt, approve once rather than "allow always" for a script: agy pins
   that rule to the exact arguments, so it never matches again. Add the
-  general prefix rule to `settings.json` instead.
+  general rule to `antigravity/settings.json` instead.
 
 `agy -p "/config"` prints every effective setting, which catches a misspelled
 key. `agy -p` cannot prompt: anything that needs approval is denied, and
