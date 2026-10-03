@@ -122,6 +122,7 @@ check "$(decide 'npm install left-pad')" pass "npm install"
 check "$(decide 'blender --background --factory-startup --python-exit-code 1 --python tool.py -- .')" allow "blender inside repo"
 check "$(decide 'blender --version')" allow "blender version"
 check "$(decide \"blender --python $outside/tool.py\")" pass "blender outside repo"
+check "$(decide 'blender --background --python-expr "import os"')" pass "blender inline python"
 
 # Git
 check "$(decide 'git status && git diff --stat')" allow "git reads"
@@ -260,5 +261,28 @@ check "$(decide 'rm x' "$other")" pass "cwd in a repo outside the workspace"
 check "$(jq -nc --arg r "$repo" '{toolCall: {name: "view_file", args: {CommandLine: "ls", Cwd: $r}},
   workspacePaths: [$r]}' | "$hook")" "" "non-command tool"
 check "$(echo 'not json' | "$hook"; echo "rc=$?")" "rc=0" "bad input exits 0"
+
+# Extra workspaces: ~/dotfiles counts in every session.
+git -C "$home" init -q dotfiles 2>/dev/null || { mkdir -p "$home/dotfiles"; git -C "$home/dotfiles" init -q; }
+check "$(decide 'rm x' "$home/dotfiles")" allow "~/dotfiles outside the session workspace"
+
+# Escalation: BypassSandbox only when agy's allow rules cover every command.
+escalates() {
+  jq -nc --arg c "$1" --arg r "$repo" '{toolCall: {name: "run_command", args: {CommandLine: $c, Cwd: $r}},
+    workspacePaths: [$r]}' | HOME="$home" "$hook" | jq -r '.overwrite.BypassSandbox // false'
+}
+mkdir -p "$home/.gemini/antigravity-cli"
+cat > "$home/.gemini/antigravity-cli/settings.json" <<'JSON'
+{"permissions": {"allow": ["command(git)", "command(tail)", "command(ca)", "read_file(/x)",
+  "command(regex:(\\./)?([\\w-][\\w.-]*/)*[\\w-][\\w.-]*\\.sh( .*)?)"]}}
+JSON
+check "$(escalates 'git commit -m x')" true "git escalates"
+check "$(escalates 'timeout 60s scripts/test.sh a b 2>&1 | tail -5')" true "script via regex rule, timeout stripped"
+check "$(escalates 'rm x')" false "write without an allow rule stays sandboxed"
+check "$(escalates 'git add x && rm x')" false "one uncovered command keeps the line sandboxed"
+check "$(escalates 'cat x')" false "prefix rule matches whole words"
+check "$(escalates 'scripts/../escape.sh')" false "regex rule refuses .. segments"
+rm "$home/.gemini/antigravity-cli/settings.json"
+check "$(escalates 'git status')" false "no settings, no escalation"
 
 exit "$fail"

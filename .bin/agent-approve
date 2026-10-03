@@ -20,8 +20,13 @@ For git, build tools and writes, every path-like argument, option values
 included, must resolve inside the repo: the path rule.
 
 The repo is the git work tree containing Cwd, and it must lie inside a
-workspace path. Anything else prints nothing, which leaves the decision to
+workspace path or EXTRA_WORKSPACES. Anything else prints nothing, which leaves the decision to
 agy's own permission rules. The hook never denies.
+
+An approval also sets BypassSandbox, so the command skips its doomed sandboxed
+attempt (.git is read-only there), but only when every simple command matches
+one of agy's command(...) allow rules in SETTINGS: agy asks before any
+unsandboxed run those rules do not cover, whatever the hook decided.
 
 Anything the parser cannot see through passes: `$` expansion, command or
 process substitution, multi-line quoted strings, stray shell operators.
@@ -80,6 +85,12 @@ WRITE_COMMANDS = {"rm", "rmdir", "mv", "cp", "install", "mkdir", "touch", "ln", 
 WRITE_ANYWHERE_SAFE = {"tee", "cp", "mv", "install", "mkdir"}
 # Agent state outside any repo that skills write to: handoff files and AFK logs.
 STATE_DIRS = ["~/.local/state/agent-handoffs", "~/.local/state/agent-afk-logs"]
+
+# Repos that count as workspaces in every session.
+EXTRA_WORKSPACES = ["~/dotfiles"]
+
+# agy's settings, whose command(...) allow rules decide unsandboxed runs.
+SETTINGS = "~/.gemini/antigravity-cli/settings.json"
 
 GIT_PASS_SUBCOMMANDS = {"push", "clean", "restore", "filter-branch", "filter-repo",
                         "send-email", "daemon", "difftool", "mergetool", "clone",
@@ -547,6 +558,9 @@ def build_tool(ctx, name, args):
         return None
     if name == "cargo" and any(a.startswith(("--config", "-Z")) for a in args):
         return None
+    if name == "blender" and any(a.startswith(("--python-expr", "--python-console"))
+                                 for a in args):
+        return None
     if name in ("npm", "pnpm", "yarn") and any(a.startswith("--script-shell") for a in args):
         return None
     subs = BUILD_TOOLS[name]
@@ -677,7 +691,42 @@ def judge_segment(ctx, tokens):
     return read_only(ctx, name, args) or build_tool(ctx, name, args)
 
 
+def allow_rules():
+    """agy's command(...) allow rules, unwrapped."""
+    try:
+        with open(os.path.expanduser(SETTINGS)) as f:
+            rules = json.load(f)["permissions"]["allow"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+    return [r[len("command("):-1] for r in rules
+            if isinstance(r, str) and r.startswith("command(") and r.endswith(")")]
+
+
+def agy_allows(rules, tokens):
+    """Whether an allow rule approves running the simple command outside the
+    sandbox. agy strips a leading timeout; a prefix rule matches whole leading
+    words, a regex: rule the whole command."""
+    words = tokens
+    if words[:1] == ["timeout"]:
+        i = 1
+        while i < len(words) and words[i].startswith("-"):
+            i += 2 if words[i] in ("-s", "-k") else 1
+        words = words[i + 1:]
+    line = " ".join(words)
+    for rule in rules:
+        if rule.startswith("regex:"):
+            try:
+                if re.fullmatch(rule[len("regex:"):], line):
+                    return True
+            except re.error:
+                continue
+        elif rule.split() and words[:len(rule.split())] == rule.split():
+            return True
+    return False
+
+
 def judge(event):
+    """(reason, escalate) if the command line is approved, else None."""
     call = event.get("toolCall") or {}
     if call.get("name") != "run_command":
         return None
@@ -698,6 +747,7 @@ def judge(event):
     root = os.path.realpath(root)
     workspaces = [os.path.realpath(w[len("file://"):] if w.startswith("file://") else w)
                   for w in event.get("workspacePaths") or []]
+    workspaces += [os.path.realpath(os.path.expanduser(w)) for w in EXTRA_WORKSPACES]
     if not any(root == w or root.startswith(w + os.sep) for w in workspaces):
         return None
 
@@ -711,13 +761,18 @@ def judge(event):
     except ValueError:
         return None
     reasons = []
+    rules = allow_rules()
+    escalate = True
     for tokens in parts:
         reason = judge_segment(ctx, tokens)
         if reason is None:
             return None
-        if reason not in reasons and reason != "no command":
+        if reason == "no command":
+            continue
+        escalate = escalate and agy_allows(rules, tokens)
+        if reason not in reasons:
             reasons.append(reason)
-    return "; ".join(reasons) or "no command"
+    return "; ".join(reasons) or "no command", escalate and bool(reasons)
 
 
 def main():
@@ -727,13 +782,12 @@ def main():
         return 0
     if not isinstance(event, dict):
         return 0
-    reason = judge(event)
-    if reason:
-        out = {
-            "decision": "allow",
-            "reason": f"agent-approve: {reason}",
-            "overwrite": {"BypassSandbox": True},
-        }
+    verdict = judge(event)
+    if verdict:
+        reason, escalate = verdict
+        out = {"decision": "allow", "reason": f"agent-approve: {reason}"}
+        if escalate:
+            out["overwrite"] = {"BypassSandbox": True}
         json.dump(out, sys.stdout)
     return 0
 

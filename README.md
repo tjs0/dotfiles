@@ -196,18 +196,20 @@ stripped, is one of:
   `ln -s` checks its target from the link's directory, where it resolves.
 - an executable inside the repo, an interpreter running a script inside the
   repo, or a build tool's build, test or format subcommand (`make`,
-  `cargo test`, `go test`, `npm run`, `pytest`, `gdformat`, Godot launches
-  the guard above would allow). Interpreters take only flags from a short
+  `cargo test`, `go test`, `npm run`, `pytest`, `gdformat`, `blender`, Godot
+  launches the guard above would allow). Interpreters take only flags from a short
   list that neither runs inline code nor loads code from elsewhere
   (`python3 -u`, `bash -euo pipefail`); `python3 -m` only for `pytest` and
   `unittest`. `make` takes no `--eval`, `-f -` or variable overrides, `go` no
-  `pkg@version` or `-exec`, `cargo` no `--config`.
+  `pkg@version` or `-exec`, `cargo` no `--config`, `blender` no
+  `--python-expr` or `--python-console`.
 
 For git, build tools and writes, every path-like argument, option values
 included (`--output=x`, `-o x`, `-sC../x`), must resolve inside the repo.
 
 The repo is the git work tree containing the command's `Cwd`, and it must
-lie inside one of the session's workspace paths. A `cd` in the line moves the
+lie inside one of the session's workspace paths or `~/dotfiles`
+(`EXTRA_WORKSPACES`). A `cd` in the line moves the
 directory later paths resolve against; once it leaves the repo, only
 read-only commands pass. Anything the hook cannot see through
 gets no answer: `$` expansion outside single quotes, command or process
@@ -217,6 +219,15 @@ not know. The hook never denies; when it does not approve, agy's own
 permission rules decide, so the `git push` ask rule still applies. The
 approval reason starts with `agent-approve:` and names the rule.
 `tests/agent-approve-test.sh` covers each rule against a scratch repo.
+
+An approval does not let a command leave the sandbox: agy asks before every
+unsandboxed run that its own `command(...)` allow rules do not cover, whatever
+the hook answered. When every simple command in the line matches one of those
+rules in `~/.gemini/antigravity-cli/settings.json` (whole leading words for a
+prefix rule, the whole command for `regex:`, after a leading `timeout`), the
+approval also sets `"overwrite": {"BypassSandbox": true}`, so a `git commit`
+skips its doomed sandboxed attempt. Any other approved line runs in the
+sandbox; escalating it would turn a silent sandboxed run into a prompt.
 
 `~/.gemini/config/hooks.json`, as a top-level named hook:
 
