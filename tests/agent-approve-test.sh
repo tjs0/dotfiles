@@ -119,6 +119,9 @@ check "$(decide 'cargo test --workspace')" allow "cargo test"
 check "$(decide 'cargo install ripgrep')" pass "cargo install"
 check "$(decide 'npm run lint')" allow "npm run"
 check "$(decide 'npm install left-pad')" pass "npm install"
+check "$(decide 'blender --background --factory-startup --python-exit-code 1 --python tool.py -- .')" allow "blender inside repo"
+check "$(decide 'blender --version')" allow "blender version"
+check "$(decide \"blender --python $outside/tool.py\")" pass "blender outside repo"
 
 # Git
 check "$(decide 'git status && git diff --stat')" allow "git reads"
