@@ -52,7 +52,14 @@
       "command(file)",
       "command(~/.bin/agent-limits)",
       "command(herdr)",
-      "command(~/.bin/herdr-tab-right)"
+      "command(~/.bin/herdr-tab-right)",
+      "command(jq)",
+      "command(cp)",
+      "command(~/dotfiles/tests/agent-limits-test.sh)",
+      "command(uniq)",
+      "command(tac)",
+      "command(fuser)",
+      "command(ps)"
     ],
     "ask": [
       "command(git push)"
