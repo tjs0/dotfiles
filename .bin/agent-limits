@@ -20,16 +20,23 @@ AGY_TTL="${AGY_TTL:-60}"
 cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/agent-limits"
 now="$(date +%s)"
 
-# Newest rollout's last rate_limits as five lines: 5h / reset / 7d / reset / plan.
+# Newest rollout's last rate_limits with primary limits as five lines:
+# 5h / reset / 7d / reset / plan. Inspects recent rollouts from newest to
+# oldest to skip empty/review sessions and ignores trailing null-primary events.
 codex_metrics() {
-  local root="${CODEX_HOME:-$HOME/.codex}/sessions" f
+  local root="${CODEX_HOME:-$HOME/.codex}/sessions" f line
   [ -d "$root" ] || return 0
-  f="$(find "$root" -name 'rollout-*.jsonl' -printf '%T@ %p\n' 2>/dev/null \
-    | sort -rn | head -1 | cut -d' ' -f2-)"
-  [ -n "$f" ] || return 0
-  tac "$f" | grep -m1 '"rate_limits":{' | jq -r '.payload.rate_limits |
-    (.primary.used_percent // ""), (.primary.resets_at // ""),
-    (.secondary.used_percent // ""), (.secondary.resets_at // "")' 2>/dev/null
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    line="$(tac "$f" 2>/dev/null | grep -m1 '"primary":{"used_percent"' || true)"
+    if [ -n "$line" ]; then
+      printf '%s\n' "$line" | jq -r '.payload.rate_limits |
+        (.primary.used_percent // ""), (.primary.resets_at // ""),
+        (.secondary.used_percent // ""), (.secondary.resets_at // "")' 2>/dev/null
+      return 0
+    fi
+  done < <(find "$root" -name 'rollout-*.jsonl' -printf '%T@ %p\n' 2>/dev/null \
+    | sort -rn | head -20 | cut -d' ' -f2-)
 }
 
 # agy /usage JSON on stdin -> per group five lines:
@@ -47,6 +54,8 @@ agy_metrics_from_json() {
 }
 
 # Kick off a background `agy -p /usage` into the cache when it is stale.
+# Detached via setsid so Herdr terminating herdr-tab-right's process group on
+# each 1s tab tick does not SIGKILL the refresh mid-run.
 agy_refresh() {
   local f="$cache_dir/agy.json" agy mtime
   mtime="$(stat -c %Y "$f" 2>/dev/null || echo 0)"
@@ -54,14 +63,16 @@ agy_refresh() {
   agy="${AGY_BIN:-$(command -v agy || echo "$HOME/.local/bin/agy")}"
   [ -x "$agy" ] || return 0
   mkdir -p "$cache_dir"
-  (
+  setsid -f bash -c '
+    exec 9> "'"$cache_dir"'/agy.lock"
     flock -n 9 || exit 0
     cd "$HOME" || exit 0
-    timeout 30 "$agy" -p /usage --output-format json > "$f.tmp" 2>/dev/null \
-      && jq -e '.command.data.groups' "$f.tmp" >/dev/null 2>&1 \
-      && mv -f "$f.tmp" "$f"
-    rm -f "$f.tmp"
-  ) 9> "$cache_dir/agy.lock" >/dev/null 2>&1 &
+    tmp="'"$cache_dir"'/agy.json.tmp.$$"
+    timeout 30 "'"$agy"'" -p /usage --output-format json > "$tmp" 2>/dev/null \
+      && jq -e .command.data.groups "$tmp" >/dev/null 2>&1 \
+      && mv -f "$tmp" "'"$f"'"
+    rm -f "$tmp"
+  ' </dev/null >/dev/null 2>&1
 }
 
 # Newest Claude metrics file's 5h/7d (lines 2-5 of the five-line file).

@@ -17,16 +17,23 @@ iso() { date -u -d "@$1" +%Y-%m-%dT%H:%M:%S.123Z; }
 
 check "$("$bin/agent-limits" all)" "" "nothing recorded -> silent"
 
-# Codex: newest rollout wins; within it, the last rate_limits object.
+# Codex: newest rollout with primary limits wins; within it, the last
+# valid rate_limits object (ignoring trailing null-primary premium events).
 mkdir -p "$CODEX_HOME/sessions/2026/10/01"
 rl() { printf '{"type":"event_msg","payload":{"type":"token_count","rate_limits":{"limit_id":"codex","primary":{"used_percent":%s,"window_minutes":300,"resets_at":%s},"secondary":{"used_percent":%s,"window_minutes":10080,"resets_at":%s}}}}\n' "$@"; }
 old="$CODEX_HOME/sessions/2026/10/01/rollout-old.jsonl"
 new="$CODEX_HOME/sessions/2026/10/01/rollout-new.jsonl"
+empty="$CODEX_HOME/sessions/2026/10/01/rollout-empty.jsonl"
 rl 99 "$in2h" 99 "$in3d" > "$old"; touch -d '1 hour ago' "$old"
 { rl 10 "$in2h" 5 "$in3d"
   printf '{"type":"event_msg","payload":{"type":"token_count","rate_limits":null}}\n'
-  rl 66 "$in2h" 12.5 "$in3d"; } > "$new"
+  rl 66 "$in2h" 12.5 "$in3d"
+  printf '{"type":"event_msg","payload":{"type":"token_count","rate_limits":{"limit_id":"premium","primary":null,"secondary":null}}}\n'; } > "$new"
+touch -d '10 seconds ago' "$new"
+printf '{"type":"event_msg","payload":{"type":"thread_settings_applied"}}\n' > "$empty"
+touch "$empty"
 check "$("$bin/agent-limits" codex)" "5h 66% (2h0m) │ 7d 12% (3d)" "codex: newest file, last limits"
+
 
 # agy: groups from the cached /usage reply, remaining -> used.
 mkdir -p "$XDG_CACHE_HOME/agent-limits"
@@ -41,6 +48,37 @@ cat > "$XDG_CACHE_HOME/agent-limits/agy.json" <<JSON
 JSON
 check "$("$bin/agent-limits" agy)" "$(printf '%s\n' \
   'gemini 5h 8% (2h0m) │ 7d 2% (3d)' 'claude/gpt 5h 0% (2h0m) │ 7d 0% (3d)')" "agy: both groups"
+
+# agy: stale cache triggers detached background refresh.
+touch -d '2 minutes ago' "$XDG_CACHE_HOME/agent-limits/agy.json"
+fake_agy="$tmp/fake-agy"
+cat > "$fake_agy" <<'SH'
+#!/bin/sh
+cat <<'JSON'
+{"command":{"data":{"groups":[
+ {"name":"Gemini Models","buckets":[
+  {"window":"weekly","remaining_fraction":0.8,"reset_time":"2026-10-06T12:00:00Z"},
+  {"window":"5h","remaining_fraction":0.75,"reset_time":"2026-10-03T20:00:00Z"}]}]}}}
+JSON
+SH
+chmod +x "$fake_agy"
+AGY_BIN="$fake_agy" "$bin/agent-limits" agy >/dev/null
+for _ in $(seq 1 30); do
+  grep -q '"remaining_fraction":0.8' "$XDG_CACHE_HOME/agent-limits/agy.json" 2>/dev/null && break
+  sleep 0.1
+done
+check "$(jq -r '.command.data.groups[0].buckets[0].remaining_fraction' "$XDG_CACHE_HOME/agent-limits/agy.json")" "0.8" "agy: stale cache refreshes in background"
+# Restore fixture cache for subsequent tests
+cat > "$XDG_CACHE_HOME/agent-limits/agy.json" <<JSON
+{"command":{"data":{"groups":[
+ {"name":"Gemini Models","buckets":[
+  {"window":"weekly","remaining_fraction":0.978,"reset_time":"$(iso "$in3d")"},
+  {"window":"5h","remaining_fraction":0.919,"reset_time":"$(iso "$in2h")"}]},
+ {"name":"Claude and GPT models","buckets":[
+  {"window":"weekly","remaining_fraction":1,"reset_time":"$(iso "$in3d")"},
+  {"window":"5h","remaining_fraction":1,"reset_time":"$(iso "$in2h")"}]}]}}}
+JSON
+
 
 # Claude: the newest metrics file.
 mkdir -p "$XDG_CACHE_HOME/claude-herdr"
