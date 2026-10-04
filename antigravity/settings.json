@@ -48,7 +48,11 @@
       "command(agy)",
       "command(/home/tyler/.local/bin/agy)",
       "command(/home/tyler/.bin)",
-      "command(/home/tyler/dotfiles/.bin)"
+      "command(/home/tyler/dotfiles/.bin)",
+      "command(file)",
+      "command(~/.bin/agent-limits)",
+      "command(herdr)",
+      "command(~/.bin/herdr-tab-right)"
     ],
     "ask": [
       "command(git push)"
