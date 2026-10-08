@@ -167,8 +167,10 @@ approver below.
 ## Agent command approver
 
 `.bin/agent-approve` is an Antigravity `PreToolUse` hook that approves shell
-commands git history protects, so agy stops asking about them. It answers
-`{"decision": "allow"}` when every simple command in the line, after
+commands git history protects. Under `toolPermission: "request-review"` agy
+ignores a hook's `allow` and still prompts, so the hook has no effect in that
+mode; the allow rules in `antigravity/settings.json` are what skip prompts. It
+answers `{"decision": "allow"}` when every simple command in the line, after
 `timeout`, `env`, `nice`, `nohup`, `time`, `stdbuf` and `xvfb-run` are
 stripped, is one of:
 
@@ -348,8 +350,9 @@ approvals_reviewer = "auto_review"
 Antigravity: `antigravity/settings.json` above. Its key settings:
 
 - `enableTerminalSandbox: false` turns off the terminal sandbox.
-- `toolPermission: "request-review"`: the hook's approval runs the command,
-  everything else asks, and the `git push` ask rule still applies.
+- `toolPermission: "request-review"`: a command runs unasked only when an
+  allow rule covers it; a hook's `allow` is ignored. The `git push` ask rule
+  applies.
 - `agentMode` is the persisted startup mode (`default`, `accept-edits`,
   `plan`; also `/config` or `--mode`). `accept-edits` auto-approves file
   edits.
@@ -357,15 +360,14 @@ Antigravity: `antigravity/settings.json` above. Its key settings:
   precedence is deny, then ask, then allow.
 - `read_file(<absolute path>)` and `write_file(<absolute path>)` cover agy's
   own file tools under that directory: the handoff and `afk` skills write
-  outside any workspace, and `~/dotfiles` and `~/.gemini` are accessible from
-  every session.
+  outside any workspace, `~/dotfiles` and `~/.gemini` are accessible from
+  every session, and `/usr` and `~/code` are readable from every session.
 - A `regex:` rule must match the whole command, arguments included, so end it
   with `( .*)?`: `command(regex:\./scripts/test\.sh)` asks for
   `./scripts/test.sh tests/foo_test.gd`.
-- agy strips a leading `timeout` and judges the command it wraps, so
-  `command(timeout)` does not approve `timeout 60s ./scripts/test.sh`; the
-  script needs its own rule. The Godot guard hook still sees every
-  `run_command`.
+- `command(timeout)` does not approve `timeout 60s ./scripts/test.sh`, but a
+  `regex:` rule matches the whole line, `timeout` included; the script rule
+  starts with an optional `(timeout [\w.]+ )?` for that.
 - Each part of a chained command is checked separately, so
   `cd x && ./scripts/test.sh` asks unless `cd` is allowed too.
 - At a prompt, approve once rather than "allow always" for a script: agy pins
@@ -373,8 +375,8 @@ Antigravity: `antigravity/settings.json` above. Its key settings:
   general rule to `antigravity/settings.json` instead.
 
 `agy -p "/config"` prints every effective setting, which catches a misspelled
-key. `agy -p` cannot prompt: anything that needs approval is denied, and
-allow rules do not apply in print mode.
+key. `agy -p` cannot prompt: anything that needs approval is denied. Allow
+rules apply in print mode, so `agy -p` in a trusted workspace tests a rule.
 
 
 ## Herdr

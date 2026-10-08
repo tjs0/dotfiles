@@ -3,6 +3,10 @@
 - Codex parity, steps that need me: trust the Godot guard (`/hooks` in the
   TUI); apply the Codex permission settings from the README's Codex and
   Antigravity section.
+- agy ignores `agent-approve`'s `allow` under `request-review`. Check whether
+  `always-proceed` plus the hook answering `allow` or `force_ask` prompts
+  interactively (print mode ignored `ask`, `force_ask` and the `git push` ask
+  rule); if not, cut the hook down or drop it.
 - A model-backed agy hook for commands `agent-approve` passes on (inline
   code, `$` expansion), so they need not fall through to a prompt.
 - Replace the commit-commands plugin with an own commit skill in

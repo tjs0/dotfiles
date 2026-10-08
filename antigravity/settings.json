@@ -27,7 +27,7 @@
       "command(godot)",
       "command(/home/tyler/.local/bin/godot)",
       "command(xvfb-run)",
-      "command(regex:(bash )?(\\./)?([\\w-][\\w.-]*/)*[\\w-][\\w.-]*\\.sh( .*)?)",
+      "command(regex:(timeout [\\w.]+ )?(bash )?(\\./)?([\\w-][\\w.-]*/)*[\\w-][\\w.-]*\\.sh( .*)?)",
       "read_url(antigravity.google)",
       "write_file(/home/tyler/.local/share/godot)",
       "write_file(/home/tyler/.cache/godot)",
@@ -60,17 +60,14 @@
       "command(tac)",
       "command(fuser)",
       "command(ps)",
-      "command(which agy; ls -l \"$(which agy)\")",
       "command(nm)",
       "command(nproc)",
-      "command(godot --headless --path . --script res://sim/profile.gd -- --mode=moves --from=0 --count=10 \u003e .test-data/baseline_moves.jsonl)",
-      "command(timeout 60 godot --headless --path . --script res://sim/profile.gd -- --mode=moves --from=0 --count=10 \u003e .test-data/opt_a_moves.jsonl \u0026\u0026 diff .test-data/baseline_moves.jsonl .test-data/opt_a_moves.jsonl)",
-      "command(timeout 60 godot --headless --path . --script res://sim/profile.gd -- --mode=moves --from=0 --count=10 \u003e .test-data/opt_ab_moves.jsonl \u0026\u0026 diff .test-data/baseline_moves.jsonl .test-data/opt_ab_moves.jsonl)",
-      "command(timeout 180 ./tools/run_tests.sh)",
-      "command(for t in tests/*-test.sh; do echo \"=== $t ===\"; \"$t\"; echo \"exit: $?\"; done)",
-      "command(lscpu)",
-      "command(timeout 60 tools/run_tests.sh)",
-      "command(sleep)"
+      "command(sleep)",
+      "command(mv)",
+      "command(uptime)",
+      "read_url(raw.githubusercontent.com)",
+      "read_file(/usr)",
+      "read_file(/home/tyler/code)"
     ],
     "ask": [
       "command(git push)"
