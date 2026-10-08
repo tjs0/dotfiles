@@ -4,6 +4,12 @@
 
 vim.g.mapleader = " "
 
+-- -- disable mouse, but FYI, shift-select will do copy
+-- init.lua
+-- vim.opt.mouse = ""
+-- init.vim
+-- set mouse=
+
 -- nvim-tree replaces netrw
 vim.g.loaded_netrw = 1
 vim.g.loaded_netrwPlugin = 1

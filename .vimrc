@@ -1,5 +1,8 @@
 let mapleader = "\<Space>"
 
+" let g:skip_defaults_vim=1
+" set mouse=
+" set ttymouse=
 set background=dark
 set viminfo=!,'100,<500,s10,h
 set expandtab
