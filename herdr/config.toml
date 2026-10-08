@@ -120,3 +120,6 @@ auto_switch = false
 
 [ui.sound]
 enabled = false
+
+[experimental]
+pane_history = true
