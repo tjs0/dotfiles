@@ -228,6 +228,23 @@ approval reason starts with `agent-approve:` and names the rule.
   "approve": { "PreToolUse": [ { "matcher": "run_command", "hooks": [ { "type": "command", "command": "~/.bin/agent-approve", "timeout": 10 } ] } ] }
 ```
 
+How agy 1.3.1 treats a `PreToolUse` hook's decision for `run_command`, by
+`toolPermission` (tested interactively in a trusted scratch repo; print mode
+behaves the same):
+
+| Hook answer | `request-review` | `always-proceed` |
+|---|---|---|
+| `allow` | prompts unless an allow rule covers it | runs, even over an ask rule |
+| `ask`, `force_ask` | prompts unless an allow rule covers it | runs |
+| nothing | allow rules decide, ask rules prompt | runs, even with an ask rule |
+| `deny` | blocked | blocked |
+
+`permissionOverrides` on an `allow` changes nothing under `request-review`.
+So under `request-review` only `deny` has an effect, and under
+`always-proceed` only `deny` stops anything: ask rules, `git push` included,
+are not enforced there. No mode lets a hook both approve commands and leave
+the rest to a prompt.
+
 ## timeout wrapper
 
 `.bin/timeout` execs GNU `gnutimeout` when installed, else `/usr/bin/timeout`.
