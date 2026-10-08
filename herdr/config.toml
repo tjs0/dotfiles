@@ -9,7 +9,9 @@ prefix = "ctrl+space"
 # a literal prefix key, so tmux's C-Space C-Space binding can't carry over.
 # tmux: l last-window / L last-session; last_pane spans tabs and workspaces
 last_pane = "prefix+tab"
-cycle_pane_next = ""
+# tmux: o next pane; prefix+shift+o (below) swaps like tmux "}"
+cycle_pane_next = "prefix+o"
+cycle_pane_previous = ""
 # tmux: P/N swap-window (repeatable); direct chords stand in for repeat-time
 move_tab_previous = "alt+shift+left"
 move_tab_next = "alt+shift+right"
@@ -40,6 +42,13 @@ command = "~/.bin/herdr-wt-new"
 description = "new worktree + claude"
 width = "60%"
 height = "30%"
+
+# Swap the focused pane with the next in layout order, wrapping
+[[keys.command]]
+key = "prefix+shift+o"
+type = "shell"
+command = "~/.bin/herdr-swap-next"
+description = "swap pane with next"
 
 # Every agent's rate limits in one list; any key closes
 [[keys.command]]

@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# herdr-swap-next [pane-id]
+# Herdr shell command (prefix+shift+o): swap the focused pane with the next one
+# in layout order, wrapping around, like tmux's swap-pane -D. Herdr has no
+# built-in swap binding, only `herdr pane swap`.
+set -uo pipefail
+herdr="${HERDR_BIN_PATH:-herdr}"
+
+pane="${1:-${HERDR_ACTIVE_PANE_ID:-}}"
+[ -n "$pane" ] || exit 1
+next="$("$herdr" pane layout --pane "$pane" | jq -r --arg p "$pane" '
+  [.result.layout.panes[].pane_id] as $ids
+  | ($ids | index($p)) as $i
+  | if $i == null or ($ids | length) < 2 then empty
+    else $ids[($i + 1) % ($ids | length)] end')"
+[ -n "$next" ] || exit 0
+"$herdr" pane swap --source-pane "$pane" --target-pane "$next" >/dev/null

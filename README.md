@@ -403,6 +403,8 @@ The prefix is `C-Space`, as in tmux. `prefix+?` lists every binding live.
 | `prefix l` / `prefix L` last window / session | `prefix+tab`: last pane, across tabs and workspaces |
 | `prefix n` / `prefix p` next / previous window | `prefix+n` / `prefix+p` tab, `prefix+ctrl+n` / `prefix+ctrl+p` workspace, `prefix+a` / `prefix+shift+a` agent (the agent panel sorts by priority, agents needing input first) |
 | `prefix P` / `prefix N` swap window | `alt+shift+left` / `alt+shift+right` |
+| `prefix o` next pane | `prefix+o` (no previous-pane binding) |
+| `prefix }` swap pane | `prefix+shift+o`: `herdr-swap-next` swaps the focused pane with the next one, wrapping |
 | `prefix "` / `prefix %` split | `prefix+minus` (below) / `prefix+v` (right) |
 | `prefix c` new window | `prefix+c` new tab |
 | `prefix s` session tree | `prefix+w` navigate mode (`j`/`k` move through workspaces, `ctrl+h/j/k/l` between panes), or `prefix+g` to go to any pane (`b`/`w`/`i`/`d` filter blocked/working/idle/done) |
