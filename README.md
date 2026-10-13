@@ -340,7 +340,11 @@ diff here. `tests/agy-settings-link-test.sh` covers it. In
 ```
 
 Context7 docs lookup, which Claude gets from its plugin, is a plain remote MCP
-server. It works without logging in, at lower rate limits:
+server. It works without logging in, at lower rate limits. It is registered
+but disabled in all three agents: `"context7@claude-plugins-official": false`
+in `~/.claude/settings.json`, `enabled = false` under
+`[mcp_servers.context7]` in `~/.codex/config.toml`, and `"disabled": true` in
+`~/.gemini/config/mcp_config.json`. To register it from scratch:
 
 ```
 codex mcp add context7 --url https://mcp.context7.com/mcp
