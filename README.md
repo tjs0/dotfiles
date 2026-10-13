@@ -319,6 +319,16 @@ machine-local config (`~/.codex/config.toml`, `~/.codex/hooks.json`,
 `~/.gemini/config/hooks.json`) is not tracked here: Codex writes per-machine
 trust state and hook hashes into `config.toml`.
 
+Both set reasoning effort per session, and the main session pays it on every
+turn. In `~/.codex/config.toml`, above the first table:
+
+```toml
+model_reasoning_effort = "medium"
+```
+
+Raise it for a hard session with `codex -c model_reasoning_effort=high`. agy
+takes `agy --effort <level>` per session.
+
 agy's settings are tracked in `antigravity/settings.json`, symlinked into
 place:
 
