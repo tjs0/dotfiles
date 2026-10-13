@@ -94,6 +94,7 @@ git-reparent() {
 alias ecp='nvim ~/.claude/settings.json'
 alias clp='claude plugin'
 alias clu='claude update'
+alias cq='claude --model sonnet --effort low'
 
 # archives
 # unzip foo.zip
