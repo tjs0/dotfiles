@@ -7,6 +7,9 @@
   still prompting for the rest (README, Agent command approver, decision
   table). Options: drop it; keep only its parsing for a deny-only hook; or
   turn its rules into regex allow rules where they fit.
+- A cheap agy worker tier: a custom Markdown agent with `model: flash` for
+  lookups, test runs and screenshots, then name it in
+  `antigravity/AGENTS.md`. Built-in subagents inherit the parent model.
 - A model-backed agy hook for commands `agent-approve` passes on (inline
   code, `$` expansion), so they need not fall through to a prompt.
 - Replace the commit-commands plugin with an own commit skill in
