@@ -29,9 +29,7 @@ done
 Symlink the global agent instructions (see [Agent global instructions](#agent-global-instructions)):
 ```
 ln -s ~/dotfiles/claude-config/CLAUDE.md ~/.claude/CLAUDE.md
-~/.bin/codex-agents-md
-mkdir -p ~/.gemini/config
-ln -s ~/dotfiles/agents/AGENTS.md ~/.gemini/config/AGENTS.md
+~/.bin/agents-md
 ```
 
 Add to end of .bashrc
@@ -307,11 +305,11 @@ agent's models, tools, or parameters goes in that agent's own file.
 - Claude Code: `claude-config/CLAUDE.md`, symlinked to `~/.claude/CLAUDE.md`,
   imports the shared file with `@~/dotfiles/agents/AGENTS.md` and adds the
   Claude-only rules.
-- Codex: reads one global `~/.codex/AGENTS.md` and expands no `@path`
-  includes, so `.bin/codex-agents-md` generates that file from the shared file
-  followed by `codex-config/AGENTS.md`. Rerun it after editing either.
-  `tests/codex-agents-md-test.sh` covers it.
-- Antigravity: `~/.gemini/config/AGENTS.md` is a symlink to the shared file.
+- Codex and Antigravity expand no `@path` includes, so `.bin/agents-md`
+  generates each one's global file from the shared file followed by its own
+  overlay: `codex-config/AGENTS.md` into `~/.codex/AGENTS.md`, and
+  `antigravity/AGENTS.md` into `~/.gemini/config/AGENTS.md`. Rerun it after
+  editing any of them. `tests/agents-md-test.sh` covers it.
 
 ## Codex and Antigravity
 
