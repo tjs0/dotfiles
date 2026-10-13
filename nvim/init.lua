@@ -6,7 +6,7 @@ vim.g.mapleader = " "
 
 -- -- disable mouse, but FYI, shift-select will do copy
 -- init.lua
--- vim.opt.mouse = ""
+vim.opt.mouse = ""
 -- init.vim
 -- set mouse=
 
