@@ -19,15 +19,8 @@
 
 ### Screenshots
 
-- Never view an image in the main session: every image stays in context
-  for all later turns. Verify with text first (test output, logs, state
-  dumps).
-- When a visual check is needed, capture the screenshots to files and spawn
-  one Luna worker with the paths and the exact questions to answer. It
-  returns a text verdict. Batch several checks into one worker. Escalate to
-  Sol only if Luna's verdict is unclear.
-- The worker downscales before viewing unless fine detail matters:
-  `ffmpeg -loglevel error -y -i in.png -vf scale=640:-1 small.png`.
+- Screenshot model: Luna. Escalate to Sol only if Luna's verdict is
+  unclear.
 
 ### Reading
 

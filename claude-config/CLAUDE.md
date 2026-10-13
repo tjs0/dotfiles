@@ -5,8 +5,8 @@
 - Subagent model: pass `model` on every Agent call.
   - `haiku`: read-only search and lookup (Explore, claude-code-guide,
     "where is X"), running a test or build and reporting failures,
-    summarizing logs, diffs or transcripts, and mechanical edits whose
-    exact code the plan gives.
+    summarizing logs, diffs or transcripts, screenshot inspection, and
+    mechanical edits whose exact code the plan gives.
   - `sonnet`: a plan task that needs light judgment (steps given but not
     the code, wiring across several files), and any task Haiku got wrong
     once.

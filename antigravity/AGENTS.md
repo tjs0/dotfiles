@@ -10,3 +10,5 @@
   a cheaper tier. Spawn a subagent only for: a large self-contained chunk
   that returns a short report; a broad read-only search (`research`);
   screenshot inspection.
+- Screenshot model: your own. The worker still keeps the image out of the
+  main session's context.

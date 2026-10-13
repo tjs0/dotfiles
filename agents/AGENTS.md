@@ -67,6 +67,18 @@ A project's own AGENTS.md or CLAUDE.md wins where it disagrees with this file.
   routine progress requests and repeated reminders. Keep user updates brief
   and at the frequency required by the environment.
 
+## Screenshots
+
+- Never view an image in the main session: every image stays in context
+  for all later turns. Verify with text first (test output, logs, state
+  dumps).
+- When a visual check is needed, capture the screenshots to files and spawn
+  one worker, on the screenshot model your agent's own section names, with
+  the paths and the exact questions to answer. It returns a text verdict.
+  Batch several checks into one worker.
+- The worker downscales before viewing unless fine detail matters:
+  `ffmpeg -loglevel error -y -i in.png -vf scale=640:-1 small.png`.
+
 ## Project docs
 
 - `README.md` maps the docs. Read it before changing anything.
