@@ -14,9 +14,6 @@
   one step at a time) if anthropics/claude-plugins-official#1545 stays
   unfixed: `/commit-push-pr` allowlists a nonexistent `git checkout
   --branch` and both commands batch dependent git steps into one message.
-- When obra/superpowers#2247 is fixed upstream, drop
-  `.bin/agy-superpowers-rules`, its test, README section and the generated
-  `superpowers-bootstrap` plugin, or agy gets the bootstrap twice.
 
 - Neovim LSP and treesitter: `vim.lsp.config`/`vim.lsp.enable` per server
   (rust-analyzer first), plus treesitter highlighting.

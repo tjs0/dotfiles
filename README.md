@@ -286,24 +286,17 @@ Antigravity; in Codex, ask for the skill by name ("use the afk skill").
 Antigravity. Codex shows them to the model, so their descriptions say "Use
 only when the user invokes".
 
-Superpowers comes from each tool's own plugin system: the Claude plugin
-marketplace, `/plugins` in the Codex TUI, and
-`agy plugin install https://github.com/obra/superpowers`. Codex loads
+Superpowers comes from each tool's own plugin system. Claude and Codex install
+it from obra's own marketplaces, which ship releases before the official ones:
+`claude plugin marketplace add obra/superpowers-marketplace` then
+`superpowers@superpowers-marketplace`; `codex plugin marketplace add
+obra/superpowers --ref <tag>` then `codex plugin add
+superpowers@superpowers-dev` (bump the ref to update). Antigravity installs
+it natively with `agy plugin install https://github.com/obra/superpowers`
+(rerun to update) and bootstraps through skill discovery: the
+`using-superpowers` description prompts the model to load it. Codex loads
 marketplace plugins only in the interactive TUI; `codex exec` sees the
 `~/.codex/skills/` skills but not plugin skills.
-
-Antigravity loads the plugin's skills but not its bootstrap: agy rejects the
-plugin's Claude-format `hooks.json` ("command hook must specify 'command'",
-obra/superpowers#2247) and has no `SessionStart` event. Until upstream fixes
-that, `.bin/agy-superpowers-rules` stands in for it by generating a local
-plugin, `~/.gemini/config/plugins/superpowers-bootstrap/`, whose
-`rules/AGENTS.md` inlines the installed `using-superpowers` skill and its
-`references/antigravity-tools.md`. A plugin's `rules/AGENTS.md` is an always-on
-rule that never shows in the conversation. agy does not expand `@path`
-includes there and loads no other file from `rules/`, hence the inlining. Run
-it after installing or reinstalling superpowers, then restart agy (a new plugin
-directory is discovered only at startup). `tests/agy-superpowers-rules-test.sh`
-covers it.
 
 ## Agent global instructions
 
