@@ -6,11 +6,14 @@
   README, plan, and source files on its own budget, so a worker per plan
   task usually costs more than doing the tasks inline.
 - Spawn a worker only for: a large self-contained chunk that returns a short
-  report; a narrow search or preflight check; screenshot inspection (below).
+  report; a narrow search or preflight check; a long test or build run;
+  screenshot inspection.
 - Worker models: GPT-6 Luna with low effort for searches, preflight checks,
-  and screenshot inspection; GPT-6.1 Sol with medium effort for
-  implementation; GPT-6.1 Sol with high effort only for a final review of a
-  substantial feature or debugging that stalled at medium. Use an available
+  running a test or build and reporting failures, summarizing logs or
+  diffs, mechanical edits whose exact code the plan gives, and screenshot
+  inspection; GPT-6.1 Sol with medium effort for other implementation;
+  GPT-6.1 Sol with high effort only for a final review of a substantial
+  feature or debugging that stalled at medium. Use an available
   supported model if the preferred one is unavailable.
 - Spawn workers with `fork_turns="none"`.
 - When idle with workers outstanding, call `wait_agent` with `timeout_ms`
