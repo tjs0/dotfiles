@@ -1,8 +1,9 @@
 # TODO
 
-- Codex parity, steps that need me: trust the Godot guard and the
-  `codex-herdr-ctx` hooks (`/hooks` in the TUI); apply the Codex permission
-  settings from the README's Codex and Antigravity section.
+- Codex parity, a step that needs me: apply the Codex permission settings
+  from the README's Codex and Antigravity section.
+- Codex `/clear` keeps the old `$ctx` on the Herdr sidebar until the next
+  prompt: no Codex hook fires on `/clear` itself.
 - Decide `agent-approve`'s future: no agy mode honors its approvals while
   still prompting for the rest (README, Agent command approver, decision
   table). Options: drop it; keep only its parsing for a deny-only hook; or
