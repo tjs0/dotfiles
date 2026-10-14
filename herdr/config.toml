@@ -50,14 +50,13 @@ type = "shell"
 command = "~/.bin/herdr-swap-next"
 description = "swap pane with next"
 
-# Every agent's rate limits in one list; any key closes
+# Every agent's 5h/7d usage in the agent-quota plugin's titled popup (plugin
+# install: see README "Agent rate limits in Herdr"); any key closes
 [[keys.command]]
 key = "prefix+u"
-type = "popup"
-command = "~/.bin/agent-limits watch"
-description = "agent rate limits"
-width = "60%"
-height = "30%"
+type = "shell"
+command = "\"$HERDR_BIN_PATH\" plugin pane open --plugin agent-quota --entrypoint usage"
+description = "agent quota usage"
 
 # Remove the focused worktree workspace; refuses if dirty, keeps the branch
 [[keys.command]]
@@ -99,7 +98,7 @@ description = "navigate right (vim/herdr)"
 prompt_new_tab_name = false
 # Agent panel as an attention queue: agents needing input sort first
 agent_panel_sort = "priority"
-# Focused pane's agent: Claude context and rate limits, or Codex/agy rate limits
+# Focused pane's agent: its account's 5h/7d usage (context is on the sidebar)
 tab_bar_right = [
   { type = "zoom" },
   { type = "command", command = "~/.bin/herdr-tab-right", interval_seconds = 1, timeout_seconds = 2 },

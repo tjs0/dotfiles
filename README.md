@@ -94,8 +94,8 @@ The `.bin/claude-tmux-*` scripts surface Claude Code status in tmux:
 - A per-pane **state ball** in the window name — 🟢 running, 🟡 waiting for you
   (unread), ⚪ idle (read). One ball per Claude pane, so a split window can read
   `2:dotfiles* 🟢🟡`.
-- **Context + rate limits** in `status-right` — `ctx 42% │ 5h 18% (3h12m) │
-  7d 61% (4d)` for the Claude session in the active pane (5h/7d appear on
+- **Context + rate limits** in `status-right` — `ctx 42%  5h 18% 3h12m  7d
+  61% 4d` for the Claude session in the active pane (5h/7d appear on
   Pro/Max plans after the first response).
 
 The `Stop` hook reports `done` rather than `waiting`: `claude-tmux-state` checks
@@ -412,6 +412,7 @@ mkdir -p ~/.config/herdr
 ln -s ~/dotfiles/herdr/config.toml ~/.config/herdr/config.toml
 herdr integration install claude
 ~/.bin/herdr-claude-manifest
+herdr plugin link ~/dotfiles/herdr/plugins/agent-quota
 ```
 
 Validate edits with `herdr config check` and apply them with `prefix+shift+r`
@@ -498,16 +499,27 @@ stays a screen rule.
 
 Context and rate limits carry over through `claude-tmux-status`. Inside Herdr
 it writes the pane's metrics to `~/.cache/claude-herdr/<pane-id>` and reports a
-`$ctx` pane token. `herdr-tab-right` renders the focused pane's file in
-`tab_bar_right`, and each Claude row in the agent sidebar shows its own ctx.
-The `SessionEnd` hook's `claude-tmux-state clear` removes the file. The other
-tmux hooks do nothing outside tmux, so the Claude settings serve both.
+`$ctx` pane token. Each Claude row in the agent sidebar shows its own ctx, and
+`herdr-tab-right` renders the focused pane's 5h and 7d usage in
+`tab_bar_right` (`5h 1% 3h25m  7d 20% 6d`). The `SessionEnd` hook's
+`claude-tmux-state clear` removes the file. The other tmux hooks do nothing
+outside tmux, so the Claude settings serve both.
 
 ### Agent rate limits in Herdr
 
 `agent-limits` prints each agent's account-wide 5h and weekly usage. On a Codex
 or agy pane, `herdr-tab-right` shows that agent's limits in the tab bar, and
-`prefix+u` opens a popup listing Claude, Codex and both agy model groups.
+`prefix+u` opens a "Quota Usage" popup with a column-aligned table of Claude,
+Codex and both agy model groups.
+
+Herdr titles a plain popup command "popup"; only a plugin pane's manifest sets
+the border title. So the popup is the `usage` pane of the local plugin in
+`herdr/plugins/agent-quota`, sized to the table, and `prefix+u` opens it.
+Link it once:
+
+```sh
+herdr plugin link ~/dotfiles/herdr/plugins/agent-quota
+```
 
 - Codex writes `rate_limits` into each session's rollout JSONL under
   `~/.codex/sessions` on every turn, so its numbers are as fresh as the last

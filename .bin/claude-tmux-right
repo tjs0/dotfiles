@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Render the status-right segment for the given (active) pane id:
-#   "ctx 42% │ 5h 18% (3h12m) │ 7d 61% (4d)"
+#   "ctx 42%  5h 18% 3h12m  7d 61% 4d"
 # Reads metric pane options; each segment shows only when its data is present.
 # Empty output for panes with no Claude metrics.
 set -uo pipefail

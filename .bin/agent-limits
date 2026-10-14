@@ -5,7 +5,7 @@
 #   agent-limits codex   5h/7d from the newest Codex session log
 #   agent-limits agy     5h/weekly per agy model group, from `agy -p /usage`
 #   agent-limits claude  5h/7d from the newest Claude Herdr metrics file
-#   agent-limits all     every agent above, each line labeled
+#   agent-limits all     every agent above as a labeled, column-aligned table
 #   agent-limits watch   `all`, redrawn every 5s until a key is pressed
 #
 # Codex writes rate_limits into its rollout JSONL on each turn, so its numbers
@@ -82,13 +82,42 @@ claude_metrics() {
   [ -n "$f" ] && tail -n +2 "$f"
 }
 
-# LABEL padded to $pad columns for the aligned `all` list; no label, no prefix.
-pad=0
-render() {  # [LABEL] FIVE RESET5 SEVEN RESET7
+# One window as a table cell: "5h  13% 2h0m  ", the percentage right-aligned
+# and the countdown padded so every row's columns line up. Same rules as
+# fmt_window: a passed reset shows 0% and no countdown.
+cell() {  # NAME PCT RESET
+  local pct="${2%.*}" reset="$3" left
+  if [ -n "$reset" ] && [ "$reset" -le "$now" ]; then
+    pct=0; left=""
+  else
+    left="$(fmt_countdown "${reset:-0}" "$now")"
+  fi
+  printf '%s %4s %-6s' "$1" "$pct%" "$left"
+}
+
+# Single-agent mode: one fmt_right line, after LABEL when given (agy's model
+# groups). Table mode (`all`): LABEL, then a
+# tab, then the cells, for `table` to align.
+table=0
+render() {  # LABEL FIVE RESET5 SEVEN RESET7
   local label="$1" line
-  line="$(fmt_right '' "$2" "$3" "$4" "$5" "$now")"
-  [ -n "$line" ] || return 0
-  if [ -n "$label" ]; then printf '%-*s %s\n' "$pad" "$label" "$line"; else printf '%s\n' "$line"; fi
+  if [ "$table" = 1 ]; then
+    [ -n "$2$4" ] || return 0
+    line=""
+    [ -n "$2" ] && line="$(cell 5h "$2" "$3")"
+    [ -n "$4" ] && line="${line:-$(printf '%14s' '')}  $(cell 7d "$4" "$5")"
+    printf '%s\t%s\n' "$label" "$line"
+  else
+    line="$(fmt_right '' "$2" "$3" "$4" "$5" "$now")"
+    [ -n "$line" ] && printf '%s\n' "${label:+$label }$line"
+  fi
+  return 0
+}
+
+# Pad the labels of render's table rows to one width; drop trailing blanks.
+align() {
+  awk -F '\t' '{ l[NR] = $1; c[NR] = $2; if (length($1) > w) w = length($1) }
+    END { for (i = 1; i <= NR; i++) { s = sprintf("%-*s  %s", w, l[i], c[i]); sub(/ +$/, "", s); print s } }'
 }
 
 show_codex() {
@@ -115,11 +144,15 @@ case "${1:-all}" in
   codex)  show_codex ;;
   agy)    show_agy ;;
   claude) show_claude ;;
-  all)    pad=15; show_claude label; show_codex label; show_agy label ;;
+  all)    table=1; { show_claude label; show_codex label; show_agy label; } | align ;;
   watch)
+    # Sized for the Quota Usage popup: a blank line and two columns of margin
+    # around the table, cursor hidden.
+    printf '\033[?25l'
     while :; do
       out="$("$0" all)"
-      printf '\033[H\033[2J%s\n\n(any key closes)' "${out:-no limits recorded yet}"
+      printf '\033[H\033[2J\n%s\n\n  \033[2many key closes\033[0m' \
+        "$(printf '%s\n' "${out:-no limits recorded yet}" | sed 's/^/  /')"
       read -rsn1 -t 5 && break
     done ;;
   *) echo "usage: agent-limits [codex|agy|claude|all|watch]" >&2; exit 2 ;;

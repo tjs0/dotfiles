@@ -1,0 +1,20 @@
+# Local plugin, linked with `herdr plugin link`. A plugin pane is the only
+# popup whose border title Herdr takes from config (the pane's `title`);
+# a plain popup command is always titled "popup".
+id = "agent-quota"
+name = "Agent Quota"
+version = "0.1.0"
+min_herdr_version = "0.9.4"
+description = "Every coding agent's 5h and 7d usage in one popup"
+platforms = ["linux", "macos"]
+
+# Sized to `agent-limits watch`: four table rows plus margins and the footer
+# (8 rows), each row 46 columns plus margins and the scrollbar column (51),
+# and 2 for the border.
+[[panes]]
+id = "usage"
+title = "Quota Usage"
+placement = "popup"
+width = 53
+height = 10
+command = ["sh", "-c", "exec \"$HOME/.bin/agent-limits\" watch"]

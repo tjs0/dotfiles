@@ -32,7 +32,7 @@ rl 99 "$in2h" 99 "$in3d" > "$old"; touch -d '1 hour ago' "$old"
 touch -d '10 seconds ago' "$new"
 printf '{"type":"event_msg","payload":{"type":"thread_settings_applied"}}\n' > "$empty"
 touch "$empty"
-check "$("$bin/agent-limits" codex)" "5h 66% (2h0m) │ 7d 12% (3d)" "codex: newest file, last limits"
+check "$("$bin/agent-limits" codex)" "5h 66% 2h0m  7d 12% 3d" "codex: newest file, last limits"
 
 
 # agy: groups from the cached /usage reply, remaining -> used.
@@ -47,7 +47,7 @@ cat > "$XDG_CACHE_HOME/agent-limits/agy.json" <<JSON
   {"window":"5h","remaining_fraction":1,"reset_time":"$(iso "$in2h")"}]}]}}}
 JSON
 check "$("$bin/agent-limits" agy)" "$(printf '%s\n' \
-  'gemini 5h 8% (2h0m) │ 7d 2% (3d)' 'claude/gpt 5h 0% (2h0m) │ 7d 0% (3d)')" "agy: both groups"
+  'gemini 5h 8% 2h0m  7d 2% 3d' 'claude/gpt 5h 0% 2h0m  7d 0% 3d')" "agy: both groups"
 
 # agy: stale cache triggers detached background refresh.
 touch -d '2 minutes ago' "$XDG_CACHE_HOME/agent-limits/agy.json"
@@ -84,19 +84,25 @@ JSON
 mkdir -p "$XDG_CACHE_HOME/claude-herdr"
 printf '%s\n' 40 13 "$in2h" 52 "$in3d" > "$XDG_CACHE_HOME/claude-herdr/w1:p1"
 check "$("$bin/agent-limits" all)" "$(printf '%s\n' \
-  'claude          5h 13% (2h0m) │ 7d 52% (3d)' \
-  'codex           5h 66% (2h0m) │ 7d 12% (3d)' \
-  'agy gemini      5h 8% (2h0m) │ 7d 2% (3d)' \
-  'agy claude/gpt  5h 0% (2h0m) │ 7d 0% (3d)')" "all: aligned list"
+  'claude          5h  13% 2h0m    7d  52% 3d' \
+  'codex           5h  66% 2h0m    7d  12% 3d' \
+  'agy gemini      5h   8% 2h0m    7d   2% 3d' \
+  'agy claude/gpt  5h   0% 2h0m    7d   0% 3d')" "all: aligned table"
+
+# all: a passed reset shows 0% with an empty countdown column, and a
+# six-character countdown still lines up.
+printf '%s\n' 40 13 "$(( now - 60 ))" 52 "$(( now + 86400 - 30 ))" > "$XDG_CACHE_HOME/claude-herdr/w1:p1"
+check "$("$bin/agent-limits" all | head -1)" 'claude          5h   0%         7d  52% 23h59m' "all: expired and long countdown"
+printf '%s\n' 40 13 "$in2h" 52 "$in3d" > "$XDG_CACHE_HOME/claude-herdr/w1:p1"
 
 # herdr-tab-right: the focused pane's agent picks the segment.
 fake="$tmp/herdr"
 printf '#!/bin/sh\ncase "$3" in w2:*) a=codex ;; w3:*) a=agy ;; *) a=shell ;; esac\nprintf %s "{\\"result\\":{\\"pane\\":{\\"agent\\":\\"$a\\"}}}"\n' > "$fake"
 chmod +x "$fake"
 tab() { HERDR_BIN_PATH="$fake" HERDR_ACTIVE_PANE_ID="$1" "$bin/herdr-tab-right"; }
-check "$(tab w1:p1)" "ctx 40% │ 5h 13% (2h0m) │ 7d 52% (3d)" "tab: claude pane"
-check "$(tab w2:p1)" "5h 66% (2h0m) │ 7d 12% (3d)" "tab: codex pane"
-check "$(tab w3:p1)" "gemini 5h 8% (2h0m) │ 7d 2% (3d) │ claude/gpt 5h 0% (2h0m) │ 7d 0% (3d)" "tab: agy pane, one line"
+check "$(tab w1:p1)" "5h 13% 2h0m  7d 52% 3d" "tab: claude pane, no ctx"
+check "$(tab w2:p1)" "5h 66% 2h0m  7d 12% 3d" "tab: codex pane"
+check "$(tab w3:p1)" "gemini 5h 8% 2h0m  7d 2% 3d │ claude/gpt 5h 0% 2h0m  7d 0% 3d" "tab: agy pane, one line"
 check "$(tab w4:p1)" "" "tab: other pane silent"
 
 exit "$fail"

@@ -36,18 +36,18 @@ one='{"context_window":{"used_percentage":7},"rate_limits":{"five_hour":{"used_p
 check "$(printf '%s' "$one" | extract_metrics)" "$(printf '7\n3\n111\n\n')" "partial rate_limits"
 
 # fmt_right CTX FIVE RESET5 SEVEN RESET7 NOW  (NOW fixed at 1000000)
-check "$(fmt_right 42.7 18 1011520 61 1345600 1000000)" "ctx 42% │ 5h 18% (3h12m) │ 7d 61% (4d)" "fmt_right full"
+check "$(fmt_right 42.7 18 1011520 61 1345600 1000000)" "ctx 42%  5h 18% 3h12m  7d 61% 4d" "fmt_right full"
 check "$(fmt_right 42 '' '' '' '' 1000000)" "ctx 42%" "fmt_right ctx only"
-check "$(fmt_right '' 18 1002700 '' '' 1000000)" "5h 18% (45m)" "fmt_right 5h only"
+check "$(fmt_right '' 18 1002700 '' '' 1000000)" "5h 18% 45m" "fmt_right 5h only"
 check "$(fmt_right '' '' '' '' '' 1000000)" "" "fmt_right nothing"
-check "$(fmt_right '' 18 999000 61 1345600 1000000)" "5h 0% │ 7d 61% (4d)" "fmt_right expired window -> 0%"
+check "$(fmt_right '' 18 999000 61 1345600 1000000)" "5h 0%  7d 61% 4d" "fmt_right expired window -> 0%"
 
 # herdr-tab-right: renders the focused pane's metrics file; silent without one.
 cache="$(mktemp -d)"
 export XDG_CACHE_HOME="$cache"
 mkdir -p "$cache/claude-herdr"
-printf '%s\n' 42 '' '' '' '' > "$cache/claude-herdr/w1:p2"
-check "$(HERDR_ACTIVE_PANE_ID=w1:p2 "$here/../.bin/herdr-tab-right")" "ctx 42%" "herdr-right reads focused pane file"
+printf '%s\n' 42 18 "$(( $(date +%s) + 7230 ))" '' '' > "$cache/claude-herdr/w1:p2"
+check "$(HERDR_ACTIVE_PANE_ID=w1:p2 "$here/../.bin/herdr-tab-right")" "5h 18% 2h0m" "herdr-right reads focused pane file, no ctx"
 check "$(HERDR_ACTIVE_PANE_ID=w1:p3 "$here/../.bin/herdr-tab-right")" "" "herdr-right silent without file"
 
 # claude-tmux-status inside Herdr writes the file; state clear removes it.

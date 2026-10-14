@@ -25,19 +25,19 @@ fmt_countdown() {
   fi
 }
 
-# One rate-limit window: "5h 18% (3h12m)", or "5h 0%" once RESET has passed.
+# One rate-limit window: "5h 18% 3h12m", or "5h 0%" once RESET has passed.
 fmt_window() {
   local name="$1" pct="$2" reset="$3" now="$4"
   if [ -n "$reset" ] && [ "$reset" -le "$now" ]; then
     printf '%s 0%%' "$name"
   else
-    printf '%s %s%% (%s)' "$name" "${pct%.*}" "$(fmt_countdown "${reset:-0}" "$now")"
+    printf '%s %s%% %s' "$name" "${pct%.*}" "$(fmt_countdown "${reset:-0}" "$now")"
   fi
 }
 
 # Render the status segment from raw metrics (any may be empty):
 #   fmt_right CTX FIVE RESET5 SEVEN RESET7 NOW
-#   -> "ctx 42% │ 5h 18% (3h12m) │ 7d 61% (4d)"
+#   -> "ctx 42%  5h 18% 3h12m  7d 61% 4d"
 # Each segment shows only when its percentage is present; all empty -> nothing.
 # A window whose reset has passed shows "0%": the recorded usage is stale.
 fmt_right() {
@@ -48,7 +48,7 @@ fmt_right() {
   [ -n "$seven" ] && seg+=("$(fmt_window 7d "$seven" "$reset7" "$now")")
   [ "${#seg[@]}" -eq 0 ] && return 0
   out="${seg[0]}"
-  for s in "${seg[@]:1}"; do out="$out │ $s"; done
+  for s in "${seg[@]:1}"; do out="$out  $s"; done
   printf '%s' "$out"
 }
 
