@@ -56,6 +56,13 @@ line="$(printf '%s' "$json" | env -u TMUX_PANE HERDR_ENV=1 HERDR_PANE_ID=w2:p1 H
   "$here/../.bin/claude-tmux-status")"
 check "$line" "ctx 42%  5h 18%" "status prints in-Claude line inside Herdr"
 check "$(cat "$cache/claude-herdr/w2:p1")" "$(printf '42\n18\n111\n\n')" "status writes herdr metrics file"
+# A fresh or /clear'ed session has no used_percentage yet: report "ctx ?%" so
+# the sidebar drops the previous session's value.
+fake="$cache/herdr"; printf '#!/bin/sh\necho "$*" >> "%s"\n' "$cache/herdr.log" > "$fake"; chmod +x "$fake"
+printf '%s' '{"context_window":{"used_percentage":null}}' | env -u TMUX_PANE HERDR_ENV=1 HERDR_PANE_ID=w2:p1 \
+  HERDR_BIN_PATH="$fake" "$here/../.bin/claude-tmux-status" > /dev/null
+sleep 0.3
+check "$(grep -o 'ctx=[^-]*' "$cache/herdr.log" | sed 's/ *$//')" "ctx=ctx ?%" "status reports ctx ?% without a percentage"
 env -u TMUX_PANE HERDR_PANE_ID=w2:p1 "$here/../.bin/claude-tmux-state" clear < /dev/null
 check "$(test -e "$cache/claude-herdr/w2:p1" && echo yes || echo no)" "no" "state clear removes herdr metrics file"
 rm -rf "$cache"; unset XDG_CACHE_HOME

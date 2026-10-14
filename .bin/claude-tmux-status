@@ -42,9 +42,11 @@ if [ "${HERDR_ENV:-}" = "1" ] && [ -n "${HERDR_PANE_ID:-}" ]; then
   mkdir -p "$(dirname "$f")" 2>/dev/null
   printf '%s\n' "$ctx" "$five" "$reset5" "$seven" "$reset7" > "$f.tmp" 2>/dev/null \
     && mv -f "$f.tmp" "$f" 2>/dev/null
-  if [ -n "$ctx" ] && [ -n "${HERDR_BIN_PATH:-}" ]; then
+  # A fresh or /clear'ed session has no percentage until its first reply; report
+  # "?" then, or the pane keeps the previous session's token.
+  if [ -n "${HERDR_BIN_PATH:-}" ]; then
     "$HERDR_BIN_PATH" pane report-metadata "$HERDR_PANE_ID" \
-      --source custom:claude-metrics --token "ctx=ctx ${ctx%.*}%" \
+      --source custom:claude-metrics --token "ctx=ctx ${ctxd}%" \
       --seq "$(date +%s%N)" >/dev/null 2>&1 &
   fi
 fi
