@@ -58,6 +58,44 @@ herdr_metrics_file() {
   printf '%s/claude-herdr/%s' "${XDG_CACHE_HOME:-$HOME/.cache}" "$1"
 }
 
+# Account-wide Claude limits, four lines (5h / 5h_reset / 7d / 7d_reset). Every
+# session's statusLine merges into it and nothing deletes it, so sessions agree
+# and the numbers outlive the last session.
+claude_limits_file() {
+  printf '%s/agent-limits/claude' "${XDG_CACHE_HOME:-$HOME/.cache}"
+}
+
+# One window of the merge: OLDPCT OLDRESET NEWPCT NEWRESET -> "PCT RESET".
+# A session reports the limits it last saw, so an idle one reports stale usage.
+# A reset over an hour later is a newer window, which wins outright; within an
+# hour it is the same window, where usage only grows, so the higher one wins.
+merge_window() {
+  awk -v op="$1" -v or="$2" -v np="$3" -v nr="$4" 'BEGIN {
+    if (np == "") { p = op; r = or }
+    else if (op == "" || nr - or > 3600) { p = np; r = nr }
+    else if (or - nr > 3600) { p = op; r = or }
+    else { p = (np + 0 > op + 0) ? np : op; r = (nr + 0 > or + 0) ? nr : or }
+    print p " " r
+  }'
+}
+
+# Merge FIVE RESET5 SEVEN RESET7 into the account file under a lock and print
+# the merged four lines.
+merge_claude_limits() {
+  local f m w5 w7
+  f="$(claude_limits_file)"
+  mkdir -p "$(dirname "$f")" 2>/dev/null || return 0
+  {
+    flock -w 2 9 || return 0
+    m=(); [ -r "$f" ] && mapfile -t m < "$f"
+    w5="$(merge_window "${m[0]:-}" "${m[1]:-}" "$1" "$2")"
+    w7="$(merge_window "${m[2]:-}" "${m[3]:-}" "$3" "$4")"
+    printf '%s\n' "${w5% *}" "${w5#* }" "${w7% *}" "${w7#* }" > "$f.tmp" \
+      && mv -f "$f.tmp" "$f"
+    cat "$f"
+  } 9> "$f.lock"
+}
+
 # Background-task output dir for a Claude session, derived from a hook's
 # transcript_path. The /tmp task registry reuses the SAME encoded project name
 # as ~/.claude/projects, so we lift it straight off the transcript path instead

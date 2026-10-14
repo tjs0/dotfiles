@@ -4,7 +4,7 @@
 #
 #   agent-limits codex   5h/7d from the newest Codex session log
 #   agent-limits agy     5h/weekly per agy model group, from `agy -p /usage`
-#   agent-limits claude  5h/7d from the newest Claude Herdr metrics file
+#   agent-limits claude  5h/7d from the shared Claude account file
 #   agent-limits all     every agent above as a labeled, column-aligned table
 #   agent-limits watch   `all`, redrawn every 5s until a key is pressed
 #   agent-limits popup   open `watch` in Herdr's Agent Usage popup, sized to fit
@@ -76,11 +76,9 @@ agy_refresh() {
   ' </dev/null >/dev/null 2>&1
 }
 
-# Newest Claude metrics file's 5h/7d (lines 2-5 of the five-line file).
+# Claude's 5h/7d from the account file every session's statusLine merges into.
 claude_metrics() {
-  local dir="${XDG_CACHE_HOME:-$HOME/.cache}/claude-herdr" f
-  f="$(ls -t "$dir"/* 2>/dev/null | head -1)"
-  [ -n "$f" ] && tail -n +2 "$f"
+  cat "$(claude_limits_file)" 2>/dev/null
 }
 
 # Single-agent mode: one fmt_right line, after LABEL when given (agy's model

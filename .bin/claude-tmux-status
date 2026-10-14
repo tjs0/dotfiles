@@ -2,7 +2,7 @@
 # Claude Code statusLine command: prints the in-Claude status line AND mirrors
 # context/rate-limit metrics into tmux pane options for the tmux status-right,
 # or, inside Herdr, into a per-pane file for herdr-tab-right plus a $ctx
-# sidebar token.
+# sidebar token. Rate limits go through the account file (claude_limits_file).
 set -uo pipefail
 here="$(dirname "$(readlink -f "$0")")"
 source "$here/claude-tmux-common.sh"
@@ -19,6 +19,15 @@ fi
 mapfile -t metrics < <(printf '%s' "$input" | extract_metrics 2>/dev/null)
 ctx="${metrics[0]:-}"; five="${metrics[1]:-}"; reset5="${metrics[2]:-}"
 seven="${metrics[3]:-}"; reset7="${metrics[4]:-}"
+
+# Rate limits are account-wide: merge this session's into the shared file and
+# show the merged result, so every session (and agent-limits) agrees.
+if [ -n "$five$seven" ]; then
+  mapfile -t merged < <(merge_claude_limits "$five" "$reset5" "$seven" "$reset7")
+  if [ "${#merged[@]}" -eq 4 ]; then
+    five="${merged[0]}"; reset5="${merged[1]}"; seven="${merged[2]}"; reset7="${merged[3]}"
+  fi
+fi
 
 # In-Claude line: ctx%, plus 5h/7d when present (integers only).
 ctxd="${ctx%.*}"; ctxd="${ctxd:-?}"

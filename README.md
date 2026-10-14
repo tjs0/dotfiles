@@ -500,9 +500,18 @@ stays a screen rule.
 Context and rate limits carry over through `claude-tmux-status`. Inside Herdr
 it writes the pane's metrics to `~/.cache/claude-herdr/<pane-id>` and reports a
 `$ctx` pane token. Each Claude row in the agent sidebar shows its own ctx, and
-`herdr-tab-right` renders the focused pane's 5h and 7d usage in
+on a Claude pane `herdr-tab-right` renders the account's 5h and 7d usage in
 `tab_bar_right` (`5h 1% 3h25m  7d 20% 6d`). The `SessionEnd` hook's
-`claude-tmux-state clear` removes the file. The other tmux hooks do nothing
+`claude-tmux-state clear` removes the pane's file.
+
+Rate limits are account-wide, but each session reports the limits it last
+saw, so an idle session's numbers go stale. `claude-tmux-status` merges every
+session's report into one account file, `~/.cache/agent-limits/claude`, and
+renders the merged result in the in-Claude line, the tmux pane options and the
+tab bar. Per window, a reset more than an hour later is a newer window and
+wins; otherwise it is the same window, where usage only grows, so the higher
+percentage wins. Nothing deletes the file, so the numbers outlive the last
+session. The other tmux hooks do nothing
 outside tmux, so the Claude settings serve both. The token belongs to the pane,
 not the session, so it outlives `/exit`. A new or `/clear`ed session has no
 percentage until its first reply, and `claude-tmux-status` reports `ctx ?%`
@@ -565,7 +574,8 @@ herdr plugin link ~/dotfiles/herdr/plugins/agent-usage
   quota spend. `agent-limits` caches the reply in
   `~/.cache/agent-limits/agy.json` and refreshes it in the background once it
   is a minute old, so the once-a-second tab bar never waits on agy.
-- Claude's line comes from the newest `~/.cache/claude-herdr` metrics file.
+- Claude's line comes from the account file `~/.cache/agent-limits/claude`
+  (see above), as fresh as the last Claude reply in any session.
 
 A window whose reset time has passed shows `0%`. `tests/agent-limits-test.sh`
 covers the parsing and the tab-bar dispatch.
