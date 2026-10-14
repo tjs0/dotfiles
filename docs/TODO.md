@@ -30,7 +30,8 @@
   protobuf blobs (`gen_metadata`, `steps`).
 
 - Herdr upstream: background agents counted as working (herdrdev/herdr#5004
-  for Claude, #2354 for agy). Once their manifests cover it, drop
+  for Claude, #2354 for agy; distinct-state idea in discussion #5264). Once
+  their manifests cover it, drop
   `herdr/*-detection-extra.toml` and `herdr-agent-manifest`.
 - Codex in Herdr with a background subagent: check whether a turn that ends
   with one running reads done (`herdr agent explain`), and add
