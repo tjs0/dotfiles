@@ -1,0 +1,16 @@
+# Rules appended to Herdr's agy detection manifest by herdr-agent-manifest.
+# See README "Agent status in Herdr".
+
+# A turn that ends with subagents still running is not done: agy resumes it
+# when they report back. The footer's last row counts them ("· 1 subagent(s)")
+# and clears when they end. Background tasks ("· N task(s)") stay out: a dev
+# server left running from an earlier turn never clears that count, so it
+# would hold the pane working forever (herdrdev/herdr#4735). Outranks the
+# working rules (110) but not the blocker rules (270 and up).
+[[rules]]
+id = "background_subagents_working"
+state = "working"
+priority = 120
+region = "bottom_non_empty_lines(1)"
+visible_working = true
+line_regex = ['·\s+[1-9]\d*\s+subagents?(?:\(s\))?(?:\s|$)']

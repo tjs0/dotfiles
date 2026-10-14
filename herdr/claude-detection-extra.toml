@@ -1,15 +1,41 @@
-# Rules appended to Herdr's Claude detection manifest by herdr-claude-manifest.
-# See README "Claude status in Herdr".
+# Rules appended to Herdr's Claude detection manifest by herdr-agent-manifest.
+# See README "Agent status in Herdr".
 
 # A turn that ends with background shells still running is not done: Claude
-# resumes it when they finish. The footer counts live shells ("· 1 shell",
-# "· 2 shells · ← for agents"); unlike the "still running" note on the
-# turn-summary line, the counter clears when the shells exit. Outranks
-# live_prompt_box (950).
+# resumes it when they finish. The footer under the prompt box counts live
+# shells ("· 1 shell", "· 2 shells · ← for agents"); unlike the "still running"
+# note on the turn-summary line above the box, the counter clears when the
+# shells exit. Reading below the box's bottom border keeps the summary line and
+# prompt text out, and still finds the footer when the agent panel sits under
+# it. Outranks live_prompt_box (950), and so also bash_permission_prompt
+# (850): the not guards keep it off dialogs.
 [[rules]]
 id = "background_shell_working"
 state = "working"
 priority = 965
-region = "bottom_non_empty_lines(2)"
+region = "after_last_horizontal_rule"
 visible_working = true
 line_regex = ['·\s+[1-9]\d*\s+shells?(?:\s|$)']
+not = [
+  { contains = ["do you want to proceed?"] },
+  { contains = ["esc to cancel"] },
+  { contains = ["waiting for permission"] },
+  { contains = ["do you want to allow this connection?"] },
+]
+
+# Likewise for background agents: while any run, Claude lists them under the
+# footer below a "● main" row, and resumes the turn when they report back.
+# A finished agent leaves the list. Same priority and guards.
+[[rules]]
+id = "background_agent_panel_working"
+state = "working"
+priority = 965
+region = "after_last_horizontal_rule"
+visible_working = true
+regex = ['(?m)^[ \t]*[●○◯◉][ \t]+main[ \t]*\n[ \t]*\S+[ \t]+\S']
+not = [
+  { contains = ["do you want to proceed?"] },
+  { contains = ["esc to cancel"] },
+  { contains = ["waiting for permission"] },
+  { contains = ["do you want to allow this connection?"] },
+]
