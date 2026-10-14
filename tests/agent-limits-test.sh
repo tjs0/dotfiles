@@ -84,29 +84,29 @@ JSON
 cl="$XDG_CACHE_HOME/agent-limits/claude"
 printf '%s\n' 13 "$in2h" 52 "$in3d" > "$cl"
 check "$("$bin/agent-limits" all)" "$(printf '%s\n' \
-  'claude          5h 13% 2h0m  7d 52% 3d' \
-  'codex           5h 66% 2h0m  7d 12% 3d' \
-  'agy gemini      5h  8% 2h0m  7d  2% 3d' \
-  'agy claude/gpt  5h  0% 2h0m  7d  0% 3d')" "all: compact aligned table"
+  'claude  5h 13% 2h0m  7d 52% 3d' \
+  'codex   5h 66% 2h0m  7d 12% 3d' \
+  'agy     5h  8% 2h0m  7d  2% 3d' \
+  'agy 3p  5h  0% 2h0m  7d  0% 3d')" "all: compact aligned table"
 
 # all: a passed reset shows 0% with an empty countdown column, and a
 # six-character countdown still lines up.
 printf '%s\n' 13 "$(( now - 60 ))" 52 "$(( now + 86400 - 30 ))" > "$cl"
 check "$("$bin/agent-limits" all | head -2)" "$(printf '%s\n' \
-  'claude          5h  0%       7d 52% 23h59m' \
-  'codex           5h 66% 2h0m  7d 12% 3d')" "all: columns widen to the widest value"
+  'claude  5h  0%       7d 52% 23h59m' \
+  'codex   5h 66% 2h0m  7d 12% 3d')" "all: columns widen to the widest value"
 printf '%s\n' 100 "$in2h" 52 "$in3d" > "$cl"
 check "$("$bin/agent-limits" all | head -2)" "$(printf '%s\n' \
-  'claude          5h 100% 2h0m  7d 52% 3d' \
-  'codex           5h  66% 2h0m  7d 12% 3d')" "all: 100% widens the percent column"
+  'claude  5h 100% 2h0m  7d 52% 3d' \
+  'codex   5h  66% 2h0m  7d 12% 3d')" "all: 100% widens the percent column"
 printf '%s\n' 13 "$in2h" 52 "$in3d" > "$cl"
 
-# popup: sized to the watch screen. Widest line: 2 margin + 38 table columns;
+# popup: sized to the watch screen. Widest line: 2 margin + 30 table columns;
 # 7 lines (blank, 4 rows, blank, footer).
 fake_open="$tmp/herdr-open"
 printf '#!/bin/sh\necho "$*" > "%s"\n' "$tmp/open-args" > "$fake_open"; chmod +x "$fake_open"
 HERDR_BIN_PATH="$fake_open" "$bin/agent-limits" popup
-check "$(cat "$tmp/open-args")" "plugin pane open --plugin agent-usage --entrypoint usage --width 45 --height 10" "popup: sized to fit"
+check "$(cat "$tmp/open-args")" "plugin pane open --plugin agent-usage --entrypoint usage --width 37 --height 10" "popup: sized to fit"
 
 # herdr-tab-right: the focused pane's agent picks the segment.
 fake="$tmp/herdr"
@@ -119,7 +119,7 @@ mkdir -p "$XDG_CACHE_HOME/claude-herdr"
 printf '%s\n' 40 2 "$in2h" 9 "$in3d" > "$XDG_CACHE_HOME/claude-herdr/w1:p1"
 check "$(tab w1:p1)" "5h 13% 2h0m  7d 52% 3d" "tab: claude pane, no ctx"
 check "$(tab w2:p1)" "5h 66% 2h0m  7d 12% 3d" "tab: codex pane"
-check "$(tab w3:p1)" "gemini 5h 8% 2h0m  7d 2% 3d │ claude/gpt 5h 0% 2h0m  7d 0% 3d" "tab: agy pane, one line"
+check "$(tab w3:p1)" "5h 8% 2h0m  7d 2% 3d │ [3p] 5h 0% 2h0m  7d 0% 3d" "tab: agy pane, one line"
 check "$(tab w4:p1)" "" "tab: other pane silent"
 
 exit "$fail"

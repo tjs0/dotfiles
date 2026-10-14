@@ -148,7 +148,7 @@ show_codex() {
 # third-party (non-Gemini) groups.
 show_agy() {
   agy_refresh
-  local f="$cache_dir/agy.json" only="${2:-}" m i
+  local f="$cache_dir/agy.json" only="${2:-}" m i label
   [ -r "$f" ] || return 0
   mapfile -t m < <(agy_metrics_from_json < "$f" 2>/dev/null)
   for (( i = 0; i + 4 < ${#m[@]}; i += 5 )); do
@@ -156,7 +156,8 @@ show_agy() {
       gemini:gemini | 3p:gemini) [ "$only" = gemini ] || continue ;;
       gemini:*) continue ;;
     esac
-    render "${1:+agy ${m[i]}}" "${m[i+1]}" "${m[i+2]}" "${m[i+3]}" "${m[i+4]}"
+    label=agy; [ "${m[i]}" = gemini ] || label="agy 3p"
+    render "${1:+$label}" "${m[i+1]}" "${m[i+2]}" "${m[i+3]}" "${m[i+4]}"
   done
 }
 
