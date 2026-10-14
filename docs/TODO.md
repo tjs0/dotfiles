@@ -33,10 +33,6 @@
   for Claude, #2354 for agy; distinct-state idea in discussion #5264). Once
   their manifests cover it, drop
   `herdr/*-detection-extra.toml` and `herdr-agent-manifest`.
-- Codex in Herdr with a background subagent: check whether a turn that ends
-  with one running reads done (`herdr agent explain`), and add
-  `herdr/codex-detection-extra.toml` if so. Untested: the probe hit Codex's
-  usage limit.
 - `tests/wt-suggest-name-test.sh` expects `claude-1` names; `wt-suggest-name`
   suggests `c1`. Update the test.
 - Agent rate limits as a sidebar section instead of the `prefix+u` popup:

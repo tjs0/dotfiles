@@ -491,7 +491,10 @@ for it. For Claude, they read the footer's live shell count and the agent panel
 Claude lists under the footer while background agents run; both sit below the
 prompt box's bottom border, out of reach of the turn summary and prompt text.
 For agy, the footer's `· N subagent(s)` counter. agy's `· N task(s)` counter
-stays out: a dev server left running from an earlier turn never clears it. A local
+stays out: a dev server left running from an earlier turn never clears it. Codex
+needs no rule: a subagent it waits on keeps its working timer up, and a turn
+that ends without waiting does not resume when the subagent finishes, so done
+is right. A local
 override replaces the whole manifest, so `herdr-agent-manifest` builds
 `~/.config/herdr/agent-detection/<agent>.toml` for each extras file from the
 cached remote manifest plus those rules and reloads the server. Rerun it when
