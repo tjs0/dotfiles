@@ -58,6 +58,7 @@
       "command(read)",
       "command(regex:(timeout [\\w.]+ )?(bash )?(\\./)?([\\w-][\\w.-]*/)*[\\w-][\\w.-]*\\.sh( .*)?)",
       "command(rg)",
+      "command(rm -rf /tmp/)",
       "command(rmdir)",
       "command(sed)",
       "command(sha256sum)",
@@ -73,6 +74,7 @@
       "command(tools/screenshots.sh)",
       "command(uniq)",
       "command(uptime)",
+      "command(wait)",
       "command(wc)",
       "command(which)",
       "command(xargs)",
@@ -106,7 +108,8 @@
     "/home/tyler/code/cag",
     "/home/tyler/code/decomp-cc",
     "/home/tyler/code/drek",
-    "/home/tyler/code/sudoku"
+    "/home/tyler/code/sudoku",
+    "/tmp/claude-1000/-home-tyler-temp-herdr/1d17db19-d47a-4462-bb70-1619459eefb3/scratchpad/probe"
   ],
   "vimInsertFirst": true
 }
