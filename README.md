@@ -505,6 +505,22 @@ it writes the pane's metrics to `~/.cache/claude-herdr/<pane-id>` and reports a
 `claude-tmux-state clear` removes the file. The other tmux hooks do nothing
 outside tmux, so the Claude settings serve both.
 
+Codex rows show ctx too. `codex-herdr-ctx`, a Codex `Stop` and `PostToolUse`
+hook, reads the last `token_count` event from the session's rollout
+(`transcript_path` in the hook input) and reports the same `$ctx` token. The
+percentage is Codex's own "context left" complement: it subtracts the fixed
+12000-token baseline Codex counts as always present. In `~/.codex/hooks.json`,
+under `"hooks"`, then trust both in the TUI (`/hooks`):
+
+```json
+    "Stop": [ { "hooks": [ { "type": "command", "command": "$HOME/.bin/codex-herdr-ctx", "timeout": 10 } ] } ],
+    "PostToolUse": [ { "hooks": [ { "type": "command", "command": "$HOME/.bin/codex-herdr-ctx", "timeout": 10 } ] } ]
+```
+
+`tests/codex-herdr-ctx-test.sh` covers the parsing. agy rows have no ctx: no
+readable source for agy's context usage is known, and its conversations are
+protobuf blobs in SQLite (`~/.gemini/antigravity-cli/conversations/`).
+
 ### Agent rate limits in Herdr
 
 `agent-limits` prints each agent's account-wide 5h and weekly usage. On a Codex

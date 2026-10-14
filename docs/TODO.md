@@ -1,8 +1,8 @@
 # TODO
 
-- Codex parity, steps that need me: trust the Godot guard (`/hooks` in the
-  TUI); apply the Codex permission settings from the README's Codex and
-  Antigravity section.
+- Codex parity, steps that need me: trust the Godot guard and the
+  `codex-herdr-ctx` hooks (`/hooks` in the TUI); apply the Codex permission
+  settings from the README's Codex and Antigravity section.
 - Decide `agent-approve`'s future: no agy mode honors its approvals while
   still prompting for the rest (README, Agent command approver, decision
   table). Options: drop it; keep only its parsing for a deny-only hook; or
@@ -23,6 +23,10 @@
 - Retire `.vimrc`, `~/.vim/pack` and `vim_plugin_setup.sh` once Neovim has had
   a fair run. Until then, Vim in a Herdr pane can't cross out at a split edge;
   sourcing the plugin's `editor/vim.vim` would fix that if it matters.
+
+- agy context usage on the Herdr agent sidebar (`$ctx`, as Claude and Codex
+  rows have): needs a readable source; agy's conversation SQLite stores
+  protobuf blobs (`gen_metadata`, `steps`).
 
 - Propose `background_shell_working` (`herdr/claude-detection-extra.toml`)
   upstream to Herdr's Claude manifest, then drop the local override and

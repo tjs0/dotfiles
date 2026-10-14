@@ -109,6 +109,7 @@ rows = [["state_icon", "machine", "workspace", "tab"], ["agent"]]
 
 [ui.sidebar.agents.rows_by_agent]
 claude = [["state_icon", "machine", "workspace", "tab"], ["agent", "$ctx"]]
+codex = [["state_icon", "machine", "workspace", "tab"], ["agent", "$ctx"]]
 
 [ui.toast]
 delivery = "system"
