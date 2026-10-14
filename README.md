@@ -314,10 +314,21 @@ agent's models, tools, or parameters goes in that agent's own file.
 ## Codex and Antigravity
 
 Claude Code is the primary agent; Codex and Antigravity get the same
-instructions, skills, and Godot guard through the sections above. Their
-machine-local config (`~/.codex/config.toml`, `~/.codex/hooks.json`,
-`~/.gemini/config/hooks.json`) is not tracked here: Codex writes per-machine
-trust state and hook hashes into `config.toml`.
+instructions, skills, and Godot guard through the sections above.
+
+Codex's `config.toml` and its execpolicy rules are tracked in
+`codex-config/`, symlinked into place:
+
+```
+ln -sfn ~/dotfiles/codex-config/config.toml ~/.codex/config.toml
+mkdir -p ~/.codex/rules
+ln -sfn ~/dotfiles/codex-config/rules/default.rules ~/.codex/rules/default.rules
+```
+
+Codex writes through the symlinks rather than replacing them, so the trust
+entries and hook hashes it records in `config.toml`, and the rules it appends
+on "allow always", show up as a git diff here. `~/.codex/hooks.json` and
+`~/.gemini/config/hooks.json` stay machine-local.
 
 Both set reasoning effort per session, and the main session pays it on every
 turn. In `~/.codex/config.toml`, above the first table:
@@ -368,6 +379,23 @@ approval_policy = "on-request"
 sandbox_mode = "workspace-write"
 approvals_reviewer = "auto_review"
 ```
+
+Every escalation the reviewer sees is a separate model call against the
+usage limits, so the config cuts how many there are.
+`[sandbox_workspace_write] writable_roots` opens Godot's and Unity's data,
+config and cache directories to the sandbox. `codex-config/rules/default.rules`
+allows local git writes (the sandbox keeps `.git` read-only), Godot, Xvfb and
+the project test, lint and screenshot scripts outside the sandbox, bare or
+under `timeout <seconds>`. Rule patterns take literal tokens or lists of
+alternatives, not regex, so the timeout rule lists each duration; add one
+there when an agent uses a new value. A command that starts with an
+environment assignment (`FOO=1 godot ...`) matches no rule and still goes to
+review. Test a rule with
+`codex execpolicy check -r codex-config/rules/default.rules <command...>`.
+
+`model_auto_compact_token_limit = 200000` compacts long sessions well before
+the model's context window fills; every tool call resends the whole context,
+so a session that runs to 200k+ tokens costs far more per call.
 
 Antigravity: `antigravity/settings.json` above. Its key settings:
 

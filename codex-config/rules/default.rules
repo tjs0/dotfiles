@@ -1,0 +1,45 @@
+# Commands that run outside the sandbox without an approval review.
+# Patterns are literal tokens or lists of alternatives (no regex), so the
+# timeout forms list every duration the agents use.
+
+# The workspace-write sandbox keeps .git read-only, so every commit escalated.
+prefix_rule(
+    pattern = ["git", ["add", "commit", "switch", "mv", "rm", "stash", "tag"]],
+    decision = "allow",
+    justification = "Local git writes; the sandbox keeps .git read-only.",
+    match = [["git", "add", "-u"], ["git", "commit", "-m", "msg"], ["git", "switch", "-c", "feat/x"]],
+    not_match = [["git", "push"], ["git", "reset", "--hard"]],
+)
+
+# Headless Godot and Xvfb need the X11 socket and Godot's user data dir; the
+# project scripts run Godot or Unity.
+COMMANDS = [
+    "xvfb-run",
+    "godot",
+    "tools/unity-test.sh",
+    "tools/run_tests.sh",
+    "tools/screenshots.sh",
+    "tools/lint.sh",
+    "./scripts/test.sh",
+    "scripts/test.sh",
+]
+
+prefix_rule(
+    pattern = [COMMANDS],
+    decision = "allow",
+    justification = "Headless Godot/Unity tests, lint and screenshot captures.",
+)
+
+DURATIONS = [
+    "5", "10", "15", "20", "25", "30", "45", "60", "90", "100", "120", "180",
+    "240", "300", "360", "420", "600", "900", "1000", "1200", "1800", "2100",
+    "2400", "2700", "3000", "3600", "5400",
+]
+
+prefix_rule(
+    pattern = ["timeout", DURATIONS, COMMANDS],
+    decision = "allow",
+    justification = "Same commands under a timeout.",
+    match = [["timeout", "900", "./scripts/test.sh"], ["timeout", "60", "godot", "--headless"]],
+    not_match = [["timeout", "60", "rm", "-rf", "x"], ["timeout", "61", "godot"]],
+)

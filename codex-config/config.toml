@@ -1,0 +1,79 @@
+model_reasoning_effort = "medium"
+approval_policy = "on-request"
+sandbox_mode = "workspace-write"
+approvals_reviewer = "auto_review"
+model_auto_compact_token_limit = 200000
+
+[sandbox_workspace_write]
+writable_roots = [
+  "/home/tyler/.local/share/godot",
+  "/home/tyler/.config/godot",
+  "/home/tyler/.cache/godot",
+  "/home/tyler/.local/share/unity3d",
+  "/home/tyler/.config/unity3d",
+  "/home/tyler/.cache/unity3d",
+]
+
+[tui]
+screen_reader_detection_done = true
+vim_mode_default = true
+
+[tui.model_availability_nux]
+"gpt-6.1-sol" = 4
+
+[projects."/home/tyler/temp"]
+trust_level = "trusted"
+
+[projects."/home/tyler/code/drek"]
+trust_level = "trusted"
+
+[projects."/home/tyler/code/cag"]
+trust_level = "trusted"
+
+[projects."/home/tyler/code/sudoku"]
+trust_level = "trusted"
+
+[projects."/home/tyler/code/decomp-cc"]
+trust_level = "trusted"
+
+[features]
+hooks = true
+
+[features.multi_agent_v2]
+enabled = true
+min_wait_timeout_ms = 600000
+default_wait_timeout_ms = 600000
+max_wait_timeout_ms = 900000
+
+[hooks.state]
+
+[hooks.state."/home/tyler/.codex/hooks.json:session_start:0:0"]
+trusted_hash = "sha256:ecc5833feabb5527a2b3577e9b1daa2c96c54f48472b18d4f05496dfb19e7ea7"
+enabled = true
+
+[hooks.state."/home/tyler/.codex/hooks.json:pre_tool_use:0:0"]
+trusted_hash = "sha256:7fe472599270989ef2ddef3ec11e2b453f5e6be174491f9917cdd829d8fb73bb"
+
+[hooks.state."/home/tyler/.codex/hooks.json:post_tool_use:0:0"]
+trusted_hash = "sha256:7475ef39ab4c5fead328a6d11f0e52f5d916687ce67490d2bb354d7ed993ddab"
+
+[hooks.state."/home/tyler/.codex/hooks.json:session_start:1:0"]
+trusted_hash = "sha256:d66bd7168e7e77075b9620ef57ec47628480e161d058cf2bda1aa454014913c8"
+
+[hooks.state."/home/tyler/.codex/hooks.json:stop:0:0"]
+trusted_hash = "sha256:0ddb41b6c442b1589068f7aeedf37c145e066b274b6455760f8ec71a75efa16a"
+
+[mcp_servers.context7]
+url = "https://mcp.context7.com/mcp"
+enabled = false
+
+[notice]
+hide_rate_limit_model_nudge = true
+
+[marketplaces.superpowers-dev]
+source_type = "git"
+source = "https://github.com/obra/superpowers.git"
+ref = "v7.0.0"
+
+[plugins."superpowers@superpowers-dev"]
+enabled = true

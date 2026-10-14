@@ -1,7 +1,5 @@
 # TODO
 
-- Codex parity, a step that needs me: apply the Codex permission settings
-  from the README's Codex and Antigravity section.
 - Codex `/clear` keeps the old `$ctx` on the Herdr sidebar until the next
   prompt: no Codex hook fires on `/clear` itself.
 - Decide `agent-approve`'s future: no agy mode honors its approvals while
