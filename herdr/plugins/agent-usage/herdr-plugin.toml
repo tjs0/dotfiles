@@ -9,10 +9,12 @@ description = "Every coding agent's 5h and 7d usage in one popup"
 platforms = ["linux", "macos"]
 
 # Open with `agent-limits popup`, which sizes the popup to the table. Herdr
-# trims whitespace off titles, so two braille blanks (U+2800) shift the title
-# right to start in the content's column, past its two-column margin.
+# trims whitespace off titles, so two braille blanks (U+2800) on each side
+# pad it: the title starts in the content's column, past its two-column
+# margin, with the same gap before the border resumes. Border characters as
+# padding would not match: Herdr colors the border, not the title.
 [[panes]]
 id = "usage"
-title = "\u2800\u2800Agent Usage"
+title = "\u2800\u2800Agent Usage\u2800\u2800"
 placement = "popup"
 command = ["sh", "-c", "exec \"$HOME/.bin/agent-limits\" watch"]
