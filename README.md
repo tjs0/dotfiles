@@ -503,19 +503,33 @@ it writes the pane's metrics to `~/.cache/claude-herdr/<pane-id>` and reports a
 `herdr-tab-right` renders the focused pane's 5h and 7d usage in
 `tab_bar_right` (`5h 1% 3h25m  7d 20% 6d`). The `SessionEnd` hook's
 `claude-tmux-state clear` removes the file. The other tmux hooks do nothing
-outside tmux, so the Claude settings serve both.
+outside tmux, so the Claude settings serve both. The token belongs to the pane,
+not the session, so it outlives `/exit`. A new or `/clear`ed session has no
+percentage until its first reply, and `claude-tmux-status` reports `ctx ?%`
+then.
 
-Codex rows show ctx too. `codex-herdr-ctx`, a Codex `Stop` and `PostToolUse`
-hook, reads the last `token_count` event from the session's rollout
+Codex rows show ctx too. `codex-herdr-ctx`, a Codex `SessionStart`, `Stop`
+and `PostToolUse` hook, reads the last `token_count` event from the session's rollout
 (`transcript_path` in the hook input) and reports the same `$ctx` token. The
 percentage is Codex's own "context left" complement: it subtracts the fixed
-12000-token baseline Codex counts as always present. In `~/.codex/hooks.json`,
-under `"hooks"`, then trust both in the TUI (`/hooks`):
+12000-token baseline Codex counts as always present. A session with no
+`token_count` yet reports `ctx ?%`. In `~/.codex/hooks.json`, under `"hooks"`
+(the `SessionStart` entry is a second group beside Herdr's own), then trust
+them in the TUI (`/hooks`):
 
 ```json
+    "SessionStart": [ { "hooks": [ { "type": "command", "command": "$HOME/.bin/codex-herdr-ctx", "timeout": 10 } ] } ],
     "Stop": [ { "hooks": [ { "type": "command", "command": "$HOME/.bin/codex-herdr-ctx", "timeout": 10 } ] } ],
     "PostToolUse": [ { "hooks": [ { "type": "command", "command": "$HOME/.bin/codex-herdr-ctx", "timeout": 10 } ] } ]
 ```
+
+Codex TUIs share one background app-server daemon, which runs every session's
+hooks with the environment of the pane that started it, so without a fix all
+Codex hooks report to that one pane. The `codex` function in `.sp` passes
+`--no-daemon` inside Herdr, so each TUI runs its own server and hooks. Codex
+fires `SessionStart` only at a session's first prompt, so the function also
+reports `ctx ?%` before launching. Nothing fires on `/clear` itself: the old
+value stays until the next prompt.
 
 `tests/codex-herdr-ctx-test.sh` covers the parsing. agy rows have no ctx: no
 readable source for agy's context usage is known, and its conversations are

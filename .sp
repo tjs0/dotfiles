@@ -96,6 +96,22 @@ alias clp='claude plugin'
 alias clu='claude update'
 alias cq='claude --model sonnet --effort low'
 
+# codex
+# In Herdr: --no-daemon, because the shared app-server daemon runs every
+# session's hooks with the env of the pane that started it, so Herdr hooks
+# report to that pane. Report "ctx ?%" first: Codex fires no hook until the
+# first prompt, and the pane may hold a previous session's token.
+codex() {
+    if [ "${HERDR_ENV:-}" = "1" ] && [ -n "${HERDR_PANE_ID:-}" ] && [ -n "${HERDR_BIN_PATH:-}" ]; then
+        "$HERDR_BIN_PATH" pane report-metadata "$HERDR_PANE_ID" \
+            --source custom:codex-metrics --token "ctx=ctx ?%" \
+            --seq "$(date +%s%N)" >/dev/null 2>&1
+        command codex --no-daemon "$@"
+    else
+        command codex "$@"
+    fi
+}
+
 # archives
 # unzip foo.zip
 # untargz foo.tar.gz
