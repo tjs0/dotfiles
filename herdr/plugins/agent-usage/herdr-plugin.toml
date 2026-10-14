@@ -1,0 +1,18 @@
+# Local plugin, linked with `herdr plugin link`. A plugin pane is the only
+# popup whose border title Herdr takes from config (the pane's `title`); a
+# plain popup command is always titled "popup".
+id = "agent-usage"
+name = "Agent Usage"
+version = "0.1.0"
+min_herdr_version = "0.9.4"
+description = "Every coding agent's 5h and 7d usage in one popup"
+platforms = ["linux", "macos"]
+
+# Open with `agent-limits popup`, which sizes the popup to the table. Herdr
+# trims whitespace off titles, so two braille blanks (U+2800) shift the title
+# right to start in the content's column, past its two-column margin.
+[[panes]]
+id = "usage"
+title = "\u2800\u2800Agent Usage"
+placement = "popup"
+command = ["sh", "-c", "exec \"$HOME/.bin/agent-limits\" watch"]

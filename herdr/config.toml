@@ -50,13 +50,13 @@ type = "shell"
 command = "~/.bin/herdr-swap-next"
 description = "swap pane with next"
 
-# Every agent's 5h/7d usage in the agent-quota plugin's titled popup (plugin
+# Every agent's 5h/7d usage in the agent-usage plugin's titled popup (plugin
 # install: see README "Agent rate limits in Herdr"); any key closes
 [[keys.command]]
 key = "prefix+u"
 type = "shell"
-command = "\"$HERDR_BIN_PATH\" plugin pane open --plugin agent-quota --entrypoint usage"
-description = "agent quota usage"
+command = "~/.bin/agent-limits popup"
+description = "agent usage"
 
 # Remove the focused worktree workspace; refuses if dirty, keeps the branch
 [[keys.command]]

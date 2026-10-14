@@ -7,6 +7,7 @@
 #   agent-limits claude  5h/7d from the newest Claude Herdr metrics file
 #   agent-limits all     every agent above as a labeled, column-aligned table
 #   agent-limits watch   `all`, redrawn every 5s until a key is pressed
+#   agent-limits popup   open `watch` in Herdr's Agent Usage popup, sized to fit
 #
 # Codex writes rate_limits into its rollout JSONL on each turn, so its numbers
 # are only as fresh as the last Codex turn. agy answers `-p /usage` without an
@@ -82,31 +83,16 @@ claude_metrics() {
   [ -n "$f" ] && tail -n +2 "$f"
 }
 
-# One window as a table cell: "5h  13% 2h0m  ", the percentage right-aligned
-# and the countdown padded so every row's columns line up. Same rules as
-# fmt_window: a passed reset shows 0% and no countdown.
-cell() {  # NAME PCT RESET
-  local pct="${2%.*}" reset="$3" left
-  if [ -n "$reset" ] && [ "$reset" -le "$now" ]; then
-    pct=0; left=""
-  else
-    left="$(fmt_countdown "${reset:-0}" "$now")"
-  fi
-  printf '%s %4s %-6s' "$1" "$pct%" "$left"
-}
-
 # Single-agent mode: one fmt_right line, after LABEL when given (agy's model
-# groups). Table mode (`all`): LABEL, then a
-# tab, then the cells, for `table` to align.
+# groups). Table mode (`all`): one tab-separated row for `align`, a window's
+# percentage and countdown in separate fields, with fmt_window's rules: a
+# passed reset shows 0% and no countdown, an absent window stays empty.
 table=0
 render() {  # LABEL FIVE RESET5 SEVEN RESET7
   local label="$1" line
   if [ "$table" = 1 ]; then
     [ -n "$2$4" ] || return 0
-    line=""
-    [ -n "$2" ] && line="$(cell 5h "$2" "$3")"
-    [ -n "$4" ] && line="${line:-$(printf '%14s' '')}  $(cell 7d "$4" "$5")"
-    printf '%s\t%s\n' "$label" "$line"
+    printf '%s\t%s\t%s\n' "$label" "$(cell "$2" "$3")" "$(cell "$4" "$5")"
   else
     line="$(fmt_right '' "$2" "$3" "$4" "$5" "$now")"
     [ -n "$line" ] && printf '%s\n' "${label:+$label }$line"
@@ -114,10 +100,44 @@ render() {  # LABEL FIVE RESET5 SEVEN RESET7
   return 0
 }
 
-# Pad the labels of render's table rows to one width; drop trailing blanks.
+cell() {  # PCT RESET -> "PCT%<tab>COUNTDOWN", or one empty tab when absent
+  local pct="${1%.*}" reset="$2"
+  if [ -z "$pct" ]; then
+    printf '\t'
+  elif [ -n "$reset" ] && [ "$reset" -le "$now" ]; then
+    printf '0%%\t'
+  else
+    printf '%s%%\t%s' "$pct" "$(fmt_countdown "${reset:-0}" "$now")"
+  fi
+}
+
+# Lay render's table rows out as compactly as the data allows: each column as
+# wide as its widest value, percentages right-aligned, two spaces between the
+# label and each window, trailing blanks dropped.
 align() {
-  awk -F '\t' '{ l[NR] = $1; c[NR] = $2; if (length($1) > w) w = length($1) }
-    END { for (i = 1; i <= NR; i++) { s = sprintf("%-*s  %s", w, l[i], c[i]); sub(/ +$/, "", s); print s } }'
+  awk -F '\t' '
+    { n = NR; for (f = 1; f <= 5; f++) { v[n, f] = $f; if (length($f) > w[f]) w[f] = length($f) } }
+    function win(name, p, r, wp, wr,   s) {
+      s = (p == "") ? sprintf("%*s", length(name) + 1 + wp, "") : sprintf("%s %*s", name, wp, p)
+      if (wr > 0) s = s " " sprintf("%-*s", wr, r)
+      return s
+    }
+    END {
+      for (i = 1; i <= n; i++) {
+        s = sprintf("%-*s  %s  %s", w[1], v[i, 1],
+          win("5h", v[i, 2], v[i, 3], w[2], w[3]), win("7d", v[i, 4], v[i, 5], w[4], w[5]))
+        sub(/ +$/, "", s); print s
+      }
+    }'
+}
+
+# The watch screen: a blank line and two columns of margin around the table.
+footer="any key closes"
+screen() {
+  local out
+  out="$("$0" all)"
+  printf '\n%s\n\n  \033[2m%s\033[0m' \
+    "$(printf '%s\n' "${out:-no limits recorded yet}" | sed 's/^/  /')" "$footer"
 }
 
 show_codex() {
@@ -146,15 +166,20 @@ case "${1:-all}" in
   claude) show_claude ;;
   all)    table=1; { show_claude label; show_codex label; show_agy label; } | align ;;
   watch)
-    # Sized for the Quota Usage popup: a blank line and two columns of margin
-    # around the table, cursor hidden.
     printf '\033[?25l'
     while :; do
-      out="$("$0" all)"
-      printf '\033[H\033[2J\n%s\n\n  \033[2many key closes\033[0m' \
-        "$(printf '%s\n' "${out:-no limits recorded yet}" | sed 's/^/  /')"
+      printf '\033[H\033[2J%s' "$(screen)"
       read -rsn1 -t 5 && break
     done ;;
-  *) echo "usage: agent-limits [codex|agy|claude|all|watch]" >&2; exit 2 ;;
+  popup)
+    # Open the agent-usage plugin's popup sized to the current screen: its
+    # widest line plus two columns of right margin, Herdr's scrollbar column
+    # and the border; its lines plus a blank bottom row and the border.
+    s="$(screen | sed 's/\x1b\[[0-9;]*m//g')"
+    w="$(printf '%s\n' "$s" | awk '{ if (length($0) > w) w = length($0) } END { print w + 0 }')"
+    h="$(printf '%s\n' "$s" | wc -l)"
+    "${HERDR_BIN_PATH:-herdr}" plugin pane open --plugin agent-usage --entrypoint usage \
+      --width "$(( w + 2 + 1 + 2 ))" --height "$(( h + 1 + 2 ))" >/dev/null ;;
+  *) echo "usage: agent-limits [codex|agy|claude|all|watch|popup]" >&2; exit 2 ;;
 esac
 exit 0
