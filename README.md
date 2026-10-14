@@ -552,6 +552,10 @@ or agy pane, `herdr-tab-right` shows that agent's limits in the tab bar, and
 agy model groups. Each column is as wide as its widest value, so the table
 stays compact and aligned.
 
+`agent-limits claude`, `codex` and `agy` print one agent's line; `agy` is the
+Gemini model group and `agy --3p` the third-party Claude and GPT group. An agy
+pane's tab bar shows both, labeled, on one line.
+
 Herdr titles a plain popup command "popup"; only a plugin pane's manifest sets
 the border title, and Herdr trims whitespace off it. So the popup is the
 `usage` pane of the local plugin in `herdr/plugins/agent-usage`, whose title

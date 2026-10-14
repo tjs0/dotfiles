@@ -3,7 +3,8 @@
 # group, in the claude-tmux-right segment format.
 #
 #   agent-limits codex   5h/7d from the newest Codex session log
-#   agent-limits agy     5h/weekly per agy model group, from `agy -p /usage`
+#   agent-limits agy     agy's Gemini 5h/weekly, from `agy -p /usage`
+#   agent-limits agy --3p  agy's third-party (Claude and GPT) 5h/weekly
 #   agent-limits claude  5h/7d from the shared Claude account file
 #   agent-limits all     every agent above as a labeled, column-aligned table
 #   agent-limits watch   `all`, redrawn every 5s until a key is pressed
@@ -143,13 +144,19 @@ show_codex() {
   render "${1:+codex}" "${m[0]:-}" "${m[1]:-}" "${m[2]:-}" "${m[3]:-}"
 }
 
+# show_agy LABEL [gemini|3p]: every model group, or only Gemini's or only the
+# third-party (non-Gemini) groups.
 show_agy() {
   agy_refresh
-  local f="$cache_dir/agy.json" m i
+  local f="$cache_dir/agy.json" only="${2:-}" m i
   [ -r "$f" ] || return 0
   mapfile -t m < <(agy_metrics_from_json < "$f" 2>/dev/null)
   for (( i = 0; i + 4 < ${#m[@]}; i += 5 )); do
-    render "${1:+agy }${m[i]}" "${m[i+1]}" "${m[i+2]}" "${m[i+3]}" "${m[i+4]}"
+    case "$only:${m[i]}" in
+      gemini:gemini | 3p:gemini) [ "$only" = gemini ] || continue ;;
+      gemini:*) continue ;;
+    esac
+    render "${1:+agy ${m[i]}}" "${m[i+1]}" "${m[i+2]}" "${m[i+3]}" "${m[i+4]}"
   done
 }
 
@@ -160,7 +167,12 @@ show_claude() {
 
 case "${1:-all}" in
   codex)  show_codex ;;
-  agy)    show_agy ;;
+  agy)
+    case "${2:-}" in
+      '')    show_agy '' gemini ;;
+      --3p)  show_agy '' 3p ;;
+      *) echo "usage: agent-limits agy [--3p]" >&2; exit 2 ;;
+    esac ;;
   claude) show_claude ;;
   all)    table=1; { show_claude label; show_codex label; show_agy label; } | align ;;
   watch)
@@ -178,6 +190,6 @@ case "${1:-all}" in
     h="$(printf '%s\n' "$s" | wc -l)"
     "${HERDR_BIN_PATH:-herdr}" plugin pane open --plugin agent-usage --entrypoint usage \
       --width "$(( w + 2 + 1 + 2 ))" --height "$(( h + 1 + 2 ))" >/dev/null ;;
-  *) echo "usage: agent-limits [codex|agy|claude|all|watch|popup]" >&2; exit 2 ;;
+  *) echo "usage: agent-limits [codex|agy [--3p]|claude|all|watch|popup]" >&2; exit 2 ;;
 esac
 exit 0

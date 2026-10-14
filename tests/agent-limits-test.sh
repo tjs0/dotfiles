@@ -46,8 +46,8 @@ cat > "$XDG_CACHE_HOME/agent-limits/agy.json" <<JSON
   {"window":"weekly","remaining_fraction":1,"reset_time":"$(iso "$in3d")"},
   {"window":"5h","remaining_fraction":1,"reset_time":"$(iso "$in2h")"}]}]}}}
 JSON
-check "$("$bin/agent-limits" agy)" "$(printf '%s\n' \
-  'gemini 5h 8% 2h0m  7d 2% 3d' 'claude/gpt 5h 0% 2h0m  7d 0% 3d')" "agy: both groups"
+check "$("$bin/agent-limits" agy)" "5h 8% 2h0m  7d 2% 3d" "agy: gemini group only"
+check "$("$bin/agent-limits" agy --3p)" "5h 0% 2h0m  7d 0% 3d" "agy --3p: claude/gpt group only"
 
 # agy: stale cache triggers detached background refresh.
 touch -d '2 minutes ago' "$XDG_CACHE_HOME/agent-limits/agy.json"

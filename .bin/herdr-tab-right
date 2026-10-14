@@ -18,6 +18,9 @@ fi
 agent="$("${HERDR_BIN_PATH:-herdr}" pane get "$pane" 2>/dev/null \
   | jq -r '.result.pane.agent // empty' 2>/dev/null)"
 case "$agent" in
-  codex|agy) "$here/agent-limits" "$agent" | awk '{ printf "%s%s", (NR > 1 ? " │ " : ""), $0 }' ;;
+  codex) "$here/agent-limits" codex ;;
+  agy)
+    g="$("$here/agent-limits" agy)"; t="$("$here/agent-limits" agy --3p)"
+    printf '%s%s%s' "${g:+gemini $g}" "${g:+${t:+ │ }}" "${t:+claude/gpt $t}" ;;
 esac
 exit 0
