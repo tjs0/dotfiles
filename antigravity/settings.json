@@ -94,7 +94,8 @@
       "write_file(/home/tyler/.local/share/godot)",
       "write_file(/home/tyler/.local/state/agent-afk-logs)",
       "write_file(/home/tyler/.local/state/agent-handoffs)",
-      "write_file(/home/tyler/dotfiles)"
+      "write_file(/home/tyler/dotfiles)",
+      "command(scripts/task-done)"
     ],
     "ask": [
       "command(git push)"
