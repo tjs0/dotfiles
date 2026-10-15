@@ -35,13 +35,12 @@ navigate_pane_right = "ctrl+l"
 new_worktree = ""
 
 # Worktree in <repo>/.worktrees/<name> off the current commit, running claude
+# (repo-worktrees plugin; see README "Worktrees in Herdr")
 [[keys.command]]
 key = "prefix+f"
-type = "popup"
-command = "~/.bin/herdr-wt-new"
+type = "plugin_action"
+command = "repo-worktrees.new"
 description = "new worktree + claude"
-width = "60%"
-height = "30%"
 
 # Swap the focused pane with the next in layout order, wrapping
 [[keys.command]]
@@ -61,11 +60,9 @@ description = "agent usage"
 # Remove the focused worktree workspace; refuses if dirty, keeps the branch
 [[keys.command]]
 key = "prefix+shift+f"
-type = "popup"
-command = "~/.bin/herdr-wt-clean"
+type = "plugin_action"
+command = "repo-worktrees.remove"
 description = "remove worktree"
-width = "60%"
-height = "30%"
 
 # vim-tmux-navigator for herdr: ctrl+h/j/k/l moves between panes, or between
 # Vim splits when Vim has focus (crossing out at an edge). Plugin install and

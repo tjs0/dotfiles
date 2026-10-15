@@ -423,6 +423,7 @@ herdr integration install claude
 ~/.bin/herdr-agent-manifest
 herdr plugin install tjs0/herdr-agent-usage
 herdr plugin action invoke agent-usage.link
+herdr plugin install tjs0/herdr-repo-worktrees
 ```
 
 Validate edits with `herdr config check` and apply them with `prefix+shift+r`
@@ -473,18 +474,29 @@ In non-editor panes the bindings shadow the shell's `C-l` (clear) and `C-k`
 
 ### Worktrees in Herdr
 
-- `prefix+f` opens a popup asking for a name, pre-filled by `wt-suggest-name`.
-  `herdr-wt-new` then creates `<repo>/.worktrees/<name>` off the focused pane's
-  commit, opens it as a workspace grouped under the repo in the sidebar, and
-  starts `claude`. When `claude` exits, the pane stays open at a shell.
-- `prefix+shift+f` confirms, then `herdr-wt-clean` removes the focused
-  worktree workspace's checkout and closes the workspace. The branch and its
-  commits are left intact. Refuses if there are modified or untracked files;
-  force with `herdr worktree remove --workspace <id> --force`.
+The [herdr-repo-worktrees](https://github.com/tjs0/herdr-repo-worktrees)
+plugin keeps worktrees repo-local:
+
+- `prefix+f` opens a popup asking for a name (`c1`, `c2`, ...), creates
+  `<repo>/.worktrees/<name>` off the focused pane's commit, opens it as a
+  workspace grouped under the repo in the sidebar, and starts `claude`. When
+  `claude` exits, the pane stays open at a shell.
+- `prefix+shift+f` confirms, then removes the focused worktree workspace's
+  checkout and closes the workspace. The branch and its commits are left
+  intact. Refuses if there are modified or untracked files; force with
+  `herdr worktree remove --workspace <id> --force`.
+
+Install it and set its command (the config file is machine-local):
+
+```
+herdr plugin install tjs0/herdr-repo-worktrees
+printf 'command = claude\n' > "$(herdr plugin config-dir repo-worktrees)/config"
+```
 
 Herdr's built-in `new_worktree` binding is unbound in the config: it puts
 checkouts under `[worktrees] directory`, a single global root, so it cannot
-keep them repo-local. The scripts pass an explicit `--path` instead.
+keep them repo-local (herdrdev/herdr#261, closed as not planned). The plugin
+passes an explicit `--path` instead.
 
 ### Agent status in Herdr
 
