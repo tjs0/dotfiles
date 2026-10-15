@@ -96,6 +96,9 @@ alias clp='claude plugin'
 alias clu='claude update'
 alias cq='claude --model sonnet --effort low'
 
+# agy
+alias agyso='agy --model=claude-sonnet-5-5-medium'
+
 # codex
 # In Herdr: --no-daemon, because the shared app-server daemon runs every
 # session's hooks with the env of the pane that started it, so Herdr hooks
