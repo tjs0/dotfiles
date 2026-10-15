@@ -117,6 +117,9 @@ fresh session must be able to resume from it alone.
   and git log if missing).
 - When you finish work, defer something, or I raise an idea we don't act on,
   update `docs/TODO.md` in the same commit.
+- A spec or plan commit updates `docs/TODO.md` in the same commit, so it
+  names the planned work and where it stands, with the path of the spec or
+  plan to resume from. Work in flight or planned next goes first.
 
 ## Working habits
 
