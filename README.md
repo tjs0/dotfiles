@@ -15,15 +15,14 @@ ln -s ~/dotfiles/.gitignore_global .gitignore_global
 ./dotfiles/vim_plugin_setup.sh
 ```
 
-Symlink the agent skills into Claude Code, Codex, and Antigravity (see
+Install the agent skills into Claude Code, Codex, and Antigravity (see
 [Agent skills](#agent-skills) for details):
 ```
-for root in ~/.claude/skills ~/.codex/skills ~/.gemini/config/skills; do
-  mkdir -p "$root"
-  for d in ~/dotfiles/agent-skills/*/; do
-    ln -s "$d" "$root/$(basename "$d")"
-  done
-done
+claude plugin marketplace add tjs0/agent-handoff
+claude plugin install agent-handoff@agent-handoff
+codex plugin marketplace add tjs0/agent-handoff
+codex plugin add agent-handoff@agent-handoff
+agy plugin install https://github.com/tjs0/agent-handoff
 ```
 
 Symlink the global agent instructions (see [Agent global instructions](#agent-global-instructions)):
@@ -106,12 +105,15 @@ entry hasn't ended its turn. If it does, the harness will auto-resume the turn o
 its own, so the ball stays 🟢 instead of asking for attention it doesn't need.
 
 The `.tmux.conf` wiring lives in this repo. The Claude side lives in
-`~/.claude/settings.json` (machine-local, not tracked here) — reproduce it with:
+`~/.claude/settings.json` (machine-local, not tracked here). Reproduce it
+with the following; the status line runs the herdr-agent-usage plugin's
+script inside Herdr (see [Agent status in Herdr](#agent-status-in-herdr)) and
+`claude-tmux-status` elsewhere:
 
 ```json
   "statusLine": {
     "type": "command",
-    "command": "$HOME/.bin/claude-tmux-status"
+    "command": "if [ \"${HERDR_ENV:-}\" = 1 ]; then exec \"$HOME/.config/herdr/plugins/config/agent-usage/bin/claude-statusline\"; else exec \"$HOME/.bin/claude-tmux-status\"; fi"
   },
   "hooks": {
     "SessionStart":     [ { "matcher": "startup|resume", "hooks": [ { "type": "command", "command": "$HOME/.bin/claude-tmux-state idle" } ] } ],
@@ -119,7 +121,8 @@ The `.tmux.conf` wiring lives in this repo. The Claude side lives in
     "PostToolUse":      [ { "hooks": [ { "type": "command", "command": "$HOME/.bin/claude-tmux-state running" } ] } ],
     "Stop":             [ { "hooks": [ { "type": "command", "command": "$HOME/.bin/claude-tmux-state done" } ] } ],
     "Notification":     [ { "hooks": [ { "type": "command", "command": "$HOME/.bin/claude-tmux-state waiting" } ] } ],
-    "SessionEnd":       [ { "hooks": [ { "type": "command", "command": "$HOME/.bin/claude-tmux-state clear" } ] } ]
+    "SessionEnd":       [ { "hooks": [ { "type": "command", "command": "$HOME/.bin/claude-tmux-state clear" } ] },
+                          { "hooks": [ { "type": "command", "command": "$HOME/.config/herdr/plugins/config/agent-usage/bin/claude-session-end" } ] } ]
   }
 ```
 
@@ -254,35 +257,13 @@ popup. GNU `timeout` turns off its own core dumps first. Needs `~/.bin` on
 
 ## Agent skills
 
-Custom skills are tracked here under `agent-skills/`, one directory per skill
-(each with a `SKILL.md`). Claude Code, Codex, and Antigravity share the
-`SKILL.md` format and discover skills from `~/.claude/skills/`,
-`~/.codex/skills/`, and `~/.gemini/config/skills/` respectively, so each skill
-is symlinked into all three rather than copied: edit it here, and the change
-is live immediately. Keep skill text tool-neutral (no Claude-only tool names
-or paths) so it reads right in every agent.
-
-Symlink them all with the loop in the setup block above, or one at a time:
-
-```
-ln -s ~/dotfiles/agent-skills/<name> ~/.claude/skills/<name>
-```
-
-Current skills:
-
-- `afk` -- work autonomously without asking for input while I'm away. Logs
-  to `~/.local/state/agent-afk-logs/`.
-- `handoff-save` -- reach a safe stopping point fast, commit finished work, and
-  write a handoff file to `~/.local/state/agent-handoffs/` before powering off.
-- `handoff-resume` -- after a restart, find the newest handoff for the current
-  directory, check it against git, and continue from its next step. A handoff
-  saved in one agent resumes in any of them.
-
-`afk` and the handoff skills are user-invoked: `/afk` in Claude Code and
-Antigravity; in Codex, ask for the skill by name ("use the afk skill").
-`disable-model-invocation: true` hides them from the model in Claude Code and
-Antigravity. Codex shows them to the model, so their descriptions say "Use
-only when the user invokes".
+The `afk`, `handoff-save` and `handoff-resume` skills live in their own repo,
+[tjs0/agent-handoff](https://github.com/tjs0/agent-handoff), packaged as a
+plugin for Claude Code, Codex and Antigravity; install it with the commands in
+the setup block above. Its README covers what each skill does and how to
+invoke it. Handoffs go to `~/.local/state/agent-handoffs/` and AFK logs to
+`~/.local/state/agent-afk-logs/`, which the agy allow rules and
+`agent-approve` (`STATE_DIRS`) open to agents.
 
 Superpowers comes from each tool's own plugin system. Claude and Codex install
 it from obra's own marketplaces, which ship releases before the official ones:
@@ -440,7 +421,8 @@ mkdir -p ~/.config/herdr
 ln -s ~/dotfiles/herdr/config.toml ~/.config/herdr/config.toml
 herdr integration install claude
 ~/.bin/herdr-agent-manifest
-herdr plugin link ~/dotfiles/herdr/plugins/agent-usage
+herdr plugin install tjs0/herdr-agent-usage
+herdr plugin action invoke agent-usage.link
 ```
 
 Validate edits with `herdr config check` and apply them with `prefix+shift+r`
@@ -534,39 +516,25 @@ Reporting state from hooks (`herdr pane report-agent`) would replace screen
 detection outright, losing Herdr's blocked-prompt rules, so the fix stays a
 screen rule.
 
-Context and rate limits carry over through `claude-tmux-status`. Inside Herdr
-it writes the pane's metrics to `~/.cache/claude-herdr/<pane-id>` and reports a
-`$ctx` pane token. Each Claude row in the agent sidebar shows its own ctx, and
-on a Claude pane `herdr-tab-right` renders the account's 5h and 7d usage in
-`tab_bar_right` (`5h 1% 3h25m  7d 20% 6d`). The `SessionEnd` hook's
-`claude-tmux-state clear` removes the pane's file.
+Context and rate limits come from the
+[herdr-agent-usage](https://github.com/tjs0/herdr-agent-usage) plugin
+(installed in the setup block above). Each Claude and Codex row in the agent
+sidebar shows its own ctx through the `$ctx` token in `rows_by_agent`, and
+`tab_bar_right` shows the focused agent's account limits. The plugin's
+`link` action points `~/.config/herdr/plugins/config/agent-usage/bin` at the
+installed scripts, and the Claude status line, the Claude `SessionEnd` hook,
+the tab bar and the Codex hooks all use that path. Its README has the wiring
+for each, how fresh each agent's numbers are, and why ctx is unavailable for
+agy.
 
-Rate limits are account-wide, but each session reports the limits it last
-saw, so an idle session's numbers go stale. `claude-tmux-status` merges every
-session's report into one account file, `~/.cache/agent-limits/claude`, and
-renders the merged result in the in-Claude line, the tmux pane options and the
-tab bar. Per window, a reset more than an hour later is a newer window and
-wins; otherwise it is the same window, where usage only grows, so the higher
-percentage wins. Nothing deletes the file, so the numbers outlive the last
-session. The other tmux hooks do nothing
-outside tmux, so the Claude settings serve both. The token belongs to the pane,
-not the session, so it outlives `/exit`. A new or `/clear`ed session has no
-percentage until its first reply, and `claude-tmux-status` reports `ctx ?%`
-then.
-
-Codex rows show ctx too. `codex-herdr-ctx`, a Codex `SessionStart`, `Stop`
-and `PostToolUse` hook, reads the last `token_count` event from the session's rollout
-(`transcript_path` in the hook input) and reports the same `$ctx` token. The
-percentage is Codex's own "context left" complement: it subtracts the fixed
-12000-token baseline Codex counts as always present. A session with no
-`token_count` yet reports `ctx ?%`. In `~/.codex/hooks.json`, under `"hooks"`
-(the `SessionStart` entry is a second group beside Herdr's own), then trust
-them in the TUI (`/hooks`):
+Codex hooks, in `~/.codex/hooks.json` under `"hooks"` (the `SessionStart`
+entry is a second group beside Herdr's own), then trust them in the TUI
+(`/hooks`):
 
 ```json
-    "SessionStart": [ { "hooks": [ { "type": "command", "command": "$HOME/.bin/codex-herdr-ctx", "timeout": 10 } ] } ],
-    "Stop": [ { "hooks": [ { "type": "command", "command": "$HOME/.bin/codex-herdr-ctx", "timeout": 10 } ] } ],
-    "PostToolUse": [ { "hooks": [ { "type": "command", "command": "$HOME/.bin/codex-herdr-ctx", "timeout": 10 } ] } ]
+    "SessionStart": [ { "hooks": [ { "type": "command", "command": "$HOME/.config/herdr/plugins/config/agent-usage/bin/codex-ctx-hook", "timeout": 10 } ] } ],
+    "Stop": [ { "hooks": [ { "type": "command", "command": "$HOME/.config/herdr/plugins/config/agent-usage/bin/codex-ctx-hook", "timeout": 10 } ] } ],
+    "PostToolUse": [ { "hooks": [ { "type": "command", "command": "$HOME/.config/herdr/plugins/config/agent-usage/bin/codex-ctx-hook", "timeout": 10 } ] } ]
 ```
 
 Codex TUIs share one background app-server daemon, which runs every session's
@@ -574,50 +542,12 @@ hooks with the environment of the pane that started it, so without a fix all
 Codex hooks report to that one pane. The `codex` function in `.sp` passes
 `--no-daemon` inside Herdr, so each TUI runs its own server and hooks. Codex
 fires `SessionStart` only at a session's first prompt, so the function also
-reports `ctx ?%` before launching. Nothing fires on `/clear` itself: the old
-value stays until the next prompt.
-
-`tests/codex-herdr-ctx-test.sh` covers the parsing. agy rows have no ctx: no
-readable source for agy's context usage is known, and its conversations are
-protobuf blobs in SQLite (`~/.gemini/antigravity-cli/conversations/`).
+reports `ctx ?%` before launching.
 
 ### Agent rate limits in Herdr
 
-`agent-limits` prints each agent's account-wide 5h and weekly usage. On a Codex
-or agy pane, `herdr-tab-right` shows that agent's limits in the tab bar, and
-`prefix+u` opens an "Agent Usage" popup with a table of Claude, Codex and both
-agy model groups. Each column is as wide as its widest value, so the table
-stays compact and aligned.
-
-`agent-limits claude`, `codex` and `agy` print one agent's line; `agy` is the
-Gemini model group and `agy --3p` the third-party Claude and GPT group. The
-popup labels them `agy` and `agy 3p`; an agy pane's tab bar shows both on one
-line, the third-party one tagged `[3p]`.
-
-Herdr titles a plain popup command "popup"; only a plugin pane's manifest sets
-the border title, and Herdr trims whitespace off it. So the popup is the
-`usage` pane of the local plugin in `herdr/plugins/agent-usage`, whose title
-is padded on both sides with two braille blanks (U+2800) so it starts in the
-content's column. The popup's last inner column is Herdr's scrollbar gutter,
-painted in the theme's panel color, so the table's right margin shows as two
-blank columns plus that one.
-
-`agent-limits popup`, bound to `prefix+u`, opens it sized to the current table
-through `herdr plugin pane open --width --height`. Link it once:
-
-```sh
-herdr plugin link ~/dotfiles/herdr/plugins/agent-usage
-```
-
-- Codex writes `rate_limits` into each session's rollout JSONL under
-  `~/.codex/sessions` on every turn, so its numbers are as fresh as the last
-  Codex turn.
-- agy answers `agy -p /usage --output-format json` without an agent turn or
-  quota spend. `agent-limits` caches the reply in
-  `~/.cache/agent-limits/agy.json` and refreshes it in the background once it
-  is a minute old, so the once-a-second tab bar never waits on agy.
-- Claude's line comes from the account file `~/.cache/agent-limits/claude`
-  (see above), as fresh as the last Claude reply in any session.
-
-A window whose reset time has passed shows `0%`. `tests/agent-limits-test.sh`
-covers the parsing and the tab-bar dispatch.
+`prefix+u` runs the plugin's `agent-usage.popup` action: an "Agent Usage"
+popup with a table of Claude, Codex and both agy model groups. On a Codex or
+agy pane the tab bar shows that agent's limits. From a shell,
+`~/.config/herdr/plugins/config/agent-usage/bin/agent-limits` prints them
+(`all`, or one of `claude`, `codex`, `agy`, `agy --3p`).

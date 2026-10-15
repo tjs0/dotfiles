@@ -75,5 +75,12 @@ source_type = "git"
 source = "https://github.com/obra/superpowers.git"
 ref = "v7.0.0"
 
+[marketplaces.agent-handoff]
+source_type = "git"
+source = "https://github.com/tjs0/agent-handoff.git"
+
 [plugins."superpowers@superpowers-dev"]
+enabled = true
+
+[plugins."agent-handoff@agent-handoff"]
 enabled = true

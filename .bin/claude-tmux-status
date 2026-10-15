@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Claude Code statusLine command: prints the in-Claude status line AND mirrors
-# context/rate-limit metrics into tmux pane options for the tmux status-right,
-# or, inside Herdr, into a per-pane file for herdr-tab-right plus a $ctx
-# sidebar token. Rate limits go through the account file (claude_limits_file).
+# Claude Code statusLine command outside Herdr: prints the in-Claude status
+# line AND mirrors context/rate-limit metrics into tmux pane options for the
+# tmux status-right. Rate limits go through the account file
+# (claude_limits_file). Inside Herdr the herdr-agent-usage plugin's
+# claude-statusline runs instead.
 set -uo pipefail
 here="$(dirname "$(readlink -f "$0")")"
 source "$here/claude-tmux-common.sh"
@@ -43,19 +44,4 @@ if [ -n "${TMUX_PANE:-}" ] && command -v tmux >/dev/null 2>&1; then
   tmux set -p -t "$TMUX_PANE" @claude_5h_reset  "$reset5" 2>/dev/null || true
   tmux set -p -t "$TMUX_PANE" @claude_7d        "$seven"  2>/dev/null || true
   tmux set -p -t "$TMUX_PANE" @claude_7d_reset  "$reset7" 2>/dev/null || true
-fi
-
-# Herdr: per-pane metrics file for the tab bar, $ctx token for the sidebar.
-if [ "${HERDR_ENV:-}" = "1" ] && [ -n "${HERDR_PANE_ID:-}" ]; then
-  f="$(herdr_metrics_file "$HERDR_PANE_ID")"
-  mkdir -p "$(dirname "$f")" 2>/dev/null
-  printf '%s\n' "$ctx" "$five" "$reset5" "$seven" "$reset7" > "$f.tmp" 2>/dev/null \
-    && mv -f "$f.tmp" "$f" 2>/dev/null
-  # A fresh or /clear'ed session has no percentage until its first reply; report
-  # "?" then, or the pane keeps the previous session's token.
-  if [ -n "${HERDR_BIN_PATH:-}" ]; then
-    "$HERDR_BIN_PATH" pane report-metadata "$HERDR_PANE_ID" \
-      --source custom:claude-metrics --token "ctx=ctx ${ctxd}%" \
-      --seq "$(date +%s%N)" >/dev/null 2>&1 &
-  fi
 fi

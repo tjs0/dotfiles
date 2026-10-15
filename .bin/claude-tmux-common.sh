@@ -52,12 +52,6 @@ fmt_right() {
   printf '%s' "$out"
 }
 
-# Per-pane metrics file for Herdr, which has no tmux-style pane options:
-# five lines (ctx / 5h / 5h_reset / 7d / 7d_reset), as extract_metrics prints.
-herdr_metrics_file() {
-  printf '%s/claude-herdr/%s' "${XDG_CACHE_HOME:-$HOME/.cache}" "$1"
-}
-
 # Account-wide Claude limits, four lines (5h / 5h_reset / 7d / 7d_reset). Every
 # session's statusLine merges into it and nothing deletes it, so sessions agree
 # and the numbers outlive the last session.
