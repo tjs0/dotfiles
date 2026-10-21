@@ -101,6 +101,7 @@ tab_bar_right = [
   { type = "command", command = "$HOME/.config/herdr/plugins/config/agent-usage/bin/tab-right", interval_seconds = 1, timeout_seconds = 2 },
 ]
 
+status_indicators = "symbols"
 [ui.sidebar.agents]
 rows = [["state_icon", "machine", "workspace", "tab"], ["agent"]]
 
@@ -110,7 +111,7 @@ codex = [["state_icon", "machine", "workspace", "tab"], ["agent", "$ctx"]]
 agy = [["state_icon", "machine", "workspace", "tab"], ["agent", "$ctx"]]
 
 [ui.toast]
-delivery = "system"
+delivery = "terminal"
 
 [theme]
 name = "catppuccin"
