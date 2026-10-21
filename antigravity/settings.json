@@ -110,5 +110,10 @@
     "/home/tyler/code/sudoku",
     "/tmp/claude-1000/-home-tyler-temp-herdr/1d17db19-d47a-4462-bb70-1619459eefb3/scratchpad/probe"
   ],
-  "vimInsertFirst": true
+  "vimInsertFirst": true,
+  "statusLine": {
+    "type": "command",
+    "command": "$HOME/.config/herdr/plugins/config/agent-usage/bin/agy-statusline",
+    "stack_with_default": true
+  }
 }
