@@ -135,5 +135,19 @@ fresh session must be able to resume from it alone.
   fast-forwarding (`git merge --ff-only`), or by cherry-picking.
 - Wrap anything that can hang (headless Godot, `flutter test`, game
   binaries) in `timeout`.
+
+## Test gating
+
+The whole suite is expensive; run it where it catches something the narrower
+run cannot. Per-task commits make a late failure cheap to trace with
+`git bisect run`.
+
+- Per task or commit: the tests the change wrote or touched, plus the
+  project's changed-file selection when it has one. Not the whole suite.
+- End of a plan, before the final review, and before reporting a feature
+  done: the project's default tier, once.
+- Slow tier (`--full` or the project's equivalent): before a release, and
+  when the change touches what the project's docs say needs it.
+- CI is not the gate. Don't push to trigger it; the local runs above are.
 - Check exit codes, not just the tail of the output: `lint.sh | tail -1`
   can print success after an earlier step failed.
