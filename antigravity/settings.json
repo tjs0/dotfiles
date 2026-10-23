@@ -99,7 +99,8 @@
       "write_file(/home/tyler/dotfiles)",
       "command(scripts/task-done)",
       "command(task-done)",
-      "command(tools/level_report.sh)"
+      "command(tools/level_report.sh)",
+      "command(Build/gen_all.sh)"
     ],
     "ask": [
       "command(git push)"
