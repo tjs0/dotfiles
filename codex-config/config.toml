@@ -39,6 +39,9 @@ trust_level = "trusted"
 [projects."/home/tyler/code/snipper"]
 trust_level = "trusted"
 
+[projects."/home/tyler/code/folding"]
+trust_level = "trusted"
+
 [features]
 hooks = true
 
