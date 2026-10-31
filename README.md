@@ -163,7 +163,31 @@ after you trust it in the TUI (`/hooks`):
 ```
 
 The shell parsing lives in `.bin/agent_shell.py`, shared with the command
-approver below.
+approver and the background guard below.
+
+## Agent background guard
+
+`.bin/agent-bg-guard` is a Claude Code `PreToolUse` hook on `Bash` that denies
+a `run_in_background` command unless every simple command in it runs under
+`timeout` or is a short-lived one on its fixed list (`cd`, `echo`, `sleep`,
+`tail` without `-f`, and the like). A background task notifies the agent only
+when it exits, so an unbounded one that hangs leaves the agent waiting on a
+notification that never comes. Unbounded wait loops (`until ...; do sleep 5;
+done`) are the usual culprit, often polling with `pgrep -f "<string>"`, which
+matches the loop's own command line and so never ends. Loops pass only when
+wrapped whole: `timeout 20m bash -c 'until ...; done'`.
+
+The hook denies with a reason the agent can act on, and the agent retries
+with a fixed command; it never rewrites the command. Foreground calls pass
+untouched, since the Bash tool's own timeout bounds them.
+`tests/agent-bg-guard-test.sh` covers it. It reads Claude Code's
+`run_in_background` field, so it is wired up for Claude Code only, in
+`~/.claude/settings.json` next to the Godot guard:
+
+```json
+    "PreToolUse": [ { "matcher": "Bash", "hooks": [ { "type": "command", "command": "$HOME/.bin/agent-godot-guard" },
+                                                    { "type": "command", "command": "$HOME/.bin/agent-bg-guard" } ] } ]
+```
 
 ## Agent command approver
 

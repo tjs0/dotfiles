@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+"""Claude Code PreToolUse hook on Bash: every background command must be
+bounded.
+
+A background task notifies the agent only when it exits. An unbounded one
+that hangs (a wait loop whose condition never comes true, a server, a stuck
+test) leaves the agent waiting on a notification that never arrives. So for
+`run_in_background` calls, every simple command must either run under
+`timeout` or be one of a few commands that finish on their own (QUICK). Shell
+loops (`until`, `while`, `for`) are denied unless the whole loop runs under
+`timeout`, e.g. `timeout 20m bash -c 'until ...; do sleep 5; done'`.
+
+Foreground calls pass untouched: the Bash tool's own timeout bounds them.
+The hook denies with a reason the agent can act on; it never rewrites the
+command.
+"""
+import json
+import os
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+from agent_shell import segments, strip_wrappers  # noqa: E402
+
+QUICK = {
+    "cd", "pushd", "popd", "export", "set", "unset", "echo", "printf", "true",
+    "false", ":", "mkdir", "touch", "sleep", "test", "[", "[[", "pwd", "date",
+    "ls", "cat", "head", "tail", "grep", "tee", "sed", "awk", "sort", "uniq",
+    "wc", "cut", "tr", "rm", "cp", "mv", "ln", "chmod", "cmp", "diff",
+    "kill", "pkill", "pgrep", "uptime",
+}
+KEYWORDS = {"do", "then", "else", "elif", "{", "}", "done", "fi", "!"}
+LOOPS = {"until", "while", "for"}
+
+FIX = ("Background commands must be bounded so a hang still ends and notifies you. "
+       "Prefix the long-running command with `timeout <duration>` (e.g. `timeout 30m ./test.sh`; "
+       "a server meant to last the session can take `timeout 4h`). Wrap a wait loop whole: "
+       "`timeout 20m bash -c 'until ...; do sleep 5; done'`. Better still, skip the wait loop: "
+       "a background task already notifies you when it exits. Never poll with "
+       "`pgrep -f \"<string>\"` inside a loop: it matches the loop's own command line.")
+
+
+def strip_leading_redirects(tokens):
+    """Drops redirections that open a segment, as after `done > log` or
+    `) 2>&1`: they belong to a compound command, not a new one."""
+    while tokens:
+        if tokens[0][0] in "<>":
+            tokens = tokens[2:] if tokens[0] in ("<", ">", ">>") else tokens[1:]
+        elif tokens[0].isdigit() and len(tokens) > 1 and tokens[1][0] in "<>":
+            tokens = tokens[1:]
+        else:
+            break
+    return tokens
+
+
+def problem(command):
+    """Returns why the command is unbounded, or None."""
+    for tokens in segments(command):
+        while tokens and tokens[0] in KEYWORDS:
+            tokens = tokens[1:]
+        tokens = strip_leading_redirects(tokens)
+        if not tokens:
+            continue
+        if tokens[0] in LOOPS:
+            return f"`{tokens[0]}` loop not under `timeout`"
+        _, wrappers, rest = strip_wrappers(tokens)
+        if "timeout" in wrappers or not rest:
+            continue
+        word = os.path.basename(rest[0])
+        if word == "tail" and any(a in ("-f", "-F", "--follow") or a.startswith("--follow=") for a in rest[1:]):
+            return "`tail -f` never exits"
+        if word not in QUICK:
+            return f"`{' '.join(tokens)}` not under `timeout`"
+    return None
+
+
+def main():
+    try:
+        event = json.load(sys.stdin)
+    except ValueError:
+        return 0
+    tool_input = event.get("tool_input") or {}
+    if not tool_input.get("run_in_background"):
+        return 0
+    why = problem(tool_input.get("command") or "")
+    if why:
+        json.dump({"hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "deny",
+            "permissionDecisionReason": f"Blocked background command: {why}. {FIX}",
+        }}, sys.stdout)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

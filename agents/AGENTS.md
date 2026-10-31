@@ -134,7 +134,13 @@ fresh session must be able to resume from it alone.
   including a parallel worktree's, by rebasing it onto its target and
   fast-forwarding (`git merge --ff-only`), or by cherry-picking.
 - Wrap anything that can hang (headless Godot, `flutter test`, game
-  binaries) in `timeout`.
+  binaries) in `timeout`. Every background command gets one, wait loops
+  included (`timeout 20m bash -c 'until ...; done'`): a hung background task
+  never notifies you.
+- Don't write a loop that waits for another background task; its completion
+  notification already wakes you. Never poll with `pgrep -f "<string>"`
+  from a loop: it matches the loop's own command line, so the loop never
+  ends.
 
 ## Test gating
 
