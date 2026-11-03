@@ -85,7 +85,19 @@ require("lualine").setup({
     section_separators = "",
   },
   tabline = {
-    lualine_a = { "buffers" },
+    lualine_a = {
+      {
+        "buffers",
+        -- every name gets a one-column slot; ">" fills it for the current
+        -- buffer, so switching buffers never shifts the text
+        padding = { left = 1, right = 0 },
+        component_separators = { left = "", right = "" },
+        symbols = { alternate_file = "" },
+        fmt = function(name, buf)
+          return (buf:is_current() and ">" or " ") .. name
+        end,
+      },
+    },
     lualine_z = { "tabs" },
   },
 })
