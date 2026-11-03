@@ -76,9 +76,14 @@ vim.keymap.set("n", "<Leader>nf", "<Cmd>NvimTreeFindFile<CR>")
 require("fzf-lua").setup({ defaults = { file_icons = false } })
 vim.keymap.set("n", "<C-p>", "<Cmd>FzfLua files<CR>", { silent = true })
 
--- lualine; buffer list in the tabline (real tabpages on the right)
+-- lualine; buffer list in the tabline (real tabpages on the right). No Nerd
+-- Font, so plain separators: the defaults are Powerline glyphs.
 require("lualine").setup({
-  options = { icons_enabled = false },
+  options = {
+    icons_enabled = false,
+    component_separators = "|",
+    section_separators = "",
+  },
   tabline = {
     lualine_a = { "buffers" },
     lualine_z = { "tabs" },
