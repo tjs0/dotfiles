@@ -61,7 +61,8 @@ Coming from `.vimrc`: Neovim's defaults cover vim-sensible, nerdcommenter
 (`gc`, `gcc`), most of vim-unimpaired (`[q ]q`, `[b ]b`, `[<Space>`), and the
 visual `*` / `#` search. Undo history lives in `~/.local/state/nvim/undo/`.
 nvim-tree replaces NERDTree (`<Leader>nt`, `<Leader>nf`), fzf-lua replaces
-fzf.vim (`<C-p>`), and rust.vim is dropped for Neovim's bundled Rust
+fzf.vim (`<C-p>`), lualine replaces vim-airline (statusline and
+buffer tabline), and rust.vim is dropped for Neovim's bundled Rust
 filetype support. With no Nerd Font installed, plugin icons are off.
 
 `<C-h/j/k/l>` moves between splits and across into Herdr panes; see

@@ -56,6 +56,7 @@ vim.pack.add({
   gh("christoomey/vim-tmux-navigator"),
   gh("nvim-tree/nvim-tree.lua"),
   gh("ibhagwan/fzf-lua"),
+  gh("nvim-lualine/lualine.nvim"),
 })
 
 -- nvim-tree; no Nerd Font, so ASCII folder markers and no icon glyphs
@@ -74,3 +75,12 @@ vim.keymap.set("n", "<Leader>nf", "<Cmd>NvimTreeFindFile<CR>")
 -- fzf-lua (uses the system fzf and rg)
 require("fzf-lua").setup({ defaults = { file_icons = false } })
 vim.keymap.set("n", "<C-p>", "<Cmd>FzfLua files<CR>", { silent = true })
+
+-- lualine; buffer list in the tabline (real tabpages on the right)
+require("lualine").setup({
+  options = { icons_enabled = false },
+  tabline = {
+    lualine_a = { "buffers" },
+    lualine_z = { "tabs" },
+  },
+})
