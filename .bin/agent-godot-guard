@@ -9,7 +9,8 @@ Antigravity sends {"toolCall": {"args": {"CommandLine": ...}}} and takes
 Denies a Godot launch that would open a window on the real display or play
 audio. Allowed forms:
   godot --headless ...                         (no window, dummy audio)
-  xvfb-run ... godot --audio-driver Dummy ...  (renders offscreen, silent)
+  xvfb-run ... godot --display-driver x11 --audio-driver Dummy ...
+                                               (renders offscreen, silent)
 Anything else passes through untouched. Scripts that launch Godot internally
 (tools/run_tests.sh and the like) are not inspected.
 """
@@ -23,7 +24,9 @@ from agent_shell import godot_launch, godot_problem, segments  # noqa: E402
 
 FIX = ("Agent Godot runs must not open a window or play sound on the user's machine. "
        "Use `godot --headless ...` when nothing needs rendering; for screenshots or visual "
-       "checks use `xvfb-run -a -s \"-screen 0 1280x800x24\" godot --audio-driver Dummy ...`.")
+       "checks use `xvfb-run -a -s \"-screen 0 1280x800x24\" godot --display-driver x11 "
+       "--audio-driver Dummy ...` (xvfb-run leaves WAYLAND_DISPLAY set, so without the x11 "
+       "driver a Wayland-driver project still opens a window).")
 
 
 def main():

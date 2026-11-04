@@ -129,8 +129,10 @@ def strip_wrappers(tokens):
 
 
 def is_godot(word):
+    """A Godot binary by path or name, or a variable holding one (`$GODOT`,
+    `${GODOT:-godot}`, `$GODOT_BIN`)."""
     name = os.path.basename(word).lower()
-    return name.startswith("godot") or "godot_bin" in name
+    return name.lstrip('${"').startswith("godot") or "godot_bin" in name
 
 
 def option_value(args, name):
@@ -160,6 +162,10 @@ def godot_problem(under_xvfb, args):
         return None
     if not under_xvfb:
         return "it would open a window on the user's display"
+    # A project whose display driver is Wayland still reaches the desktop
+    # under Xvfb, since xvfb-run leaves WAYLAND_DISPLAY set.
+    if (option_value(args, "--display-driver") or "").lower() != "x11":
+        return "under xvfb-run without `--display-driver x11` it can still open a Wayland window on the user's display"
     if (option_value(args, "--audio-driver") or "").lower() != "dummy":
         return "it would play the game's audio through the user's speakers"
     return None

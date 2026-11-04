@@ -132,11 +132,15 @@ script inside Herdr (see [Agent status in Herdr](#agent-status-in-herdr)) and
 `.bin/agent-godot-guard` is a `PreToolUse` hook on shell commands that stops an
 agent from launching Godot on the real display or with audio, so agent
 screenshot and visual-check runs never pop up a window or play game music
-while you work. It denies any `godot` launch that is not either `--headless` or
-`xvfb-run ... godot --audio-driver Dummy ...`, and the denial tells the agent
-the right form. Xvfb alone hides the window but still plays sound;
-`--headless` implies the dummy audio driver. Heredoc bodies and scripts that
-launch Godot internally are not inspected. `tests/agent-godot-guard-test.sh`
+while you work. It denies any Godot launch (`godot...`, `$GODOT`,
+`$GODOT_BIN`) that is not either `--headless` or
+`xvfb-run ... godot --display-driver x11 --audio-driver Dummy ...`, and the
+denial tells the agent the right form. Xvfb alone still plays sound, and it
+leaves `WAYLAND_DISPLAY` set, so a project whose display driver is Wayland
+still opens a window unless `--display-driver x11` overrides it. `--headless`
+implies `--display-driver headless --audio-driver Dummy`. Heredoc bodies and
+scripts that launch Godot internally are not inspected; the
+[agent audio mute](#agent-audio-mute) covers their sound. `tests/agent-godot-guard-test.sh`
 covers both hook protocols.
 
 Claude Code and Codex share a hook protocol (`tool_input.command` in,
@@ -165,6 +169,23 @@ after you trust it in the TUI (`/hooks`):
 
 The shell parsing lives in `.bin/agent_shell.py`, shared with the command
 approver and the background guard below.
+
+## Agent audio mute
+
+Agent shells point PulseAudio and PipeWire clients at sockets that do not
+exist, so nothing an agent launches can reach the speakers: a Unity player
+under `xvfb-run`, a Godot run started from a script, a browser. Unity's FMOD
+then logs `FMOD failed to initialize any audio devices, running on emulated
+software output with no sound` and runs normally. ALSA is covered too, since
+its default device on Ubuntu is PipeWire's ALSA plugin. Your own terminals
+are untouched. Unlike the Godot guard, this sees every child process, not
+just the command line the agent typed.
+
+`~/.claude/settings.json`:
+
+```json
+  "env": { "PULSE_SERVER": "unix:/nonexistent", "PIPEWIRE_REMOTE": "/nonexistent" }
+```
 
 ## Agent background guard
 
