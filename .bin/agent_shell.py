@@ -30,6 +30,10 @@ WRAPPER_VALUE_OPTS = {
     "time": {"-f", "--format", "-o", "--output"},
 }
 NOT_A_LAUNCH = {"--version", "--help", "-h"}
+GODOT_VARIABLE = re.compile(r"\$\{?godot\w*")
+GODOT_BINARY = re.compile(
+    r"godot(\d[\d.]*)?"
+    r"([._-]v?\d\S*|[._-](exe|x86_64|x86_32|arm64|universal|mono|stable|headless)\S*)?$")
 
 
 def split_heredocs(command):
@@ -55,13 +59,14 @@ def split_heredocs(command):
 
 def segments(command, strict=False):
     """Yields each simple command's tokens, split on shell operators and
-    newlines. Heredoc bodies are data, not commands, so they are skipped.
+    newlines. A quoted string spanning lines is one word, so a newline inside
+    it does not start a command. Heredoc bodies are data, not commands, so
+    they are skipped.
 
-    A line shlex cannot tokenize (an unbalanced quote, usually a quoted string
-    spanning lines) falls back to whitespace splitting, or raises ValueError
-    when `strict`."""
-    for line in split_heredocs(command)[0]:
-        lexer = shlex.shlex(strip_comment(line), posix=True, punctuation_chars=True)
+    Text shlex cannot tokenize (an unbalanced quote, usually) falls back to
+    whitespace splitting, or raises ValueError when `strict`."""
+    for line in logical_lines(split_heredocs(command)[0]):
+        lexer = shlex.shlex(line, posix=True, punctuation_chars=True)
         lexer.whitespace_split = True
         lexer.commenters = ""  # shlex ends a word at `#`; bash does not
         try:
@@ -82,9 +87,24 @@ def segments(command, strict=False):
             yield current
 
 
-def strip_comment(line):
-    """Cuts a line at an unquoted `#` that starts a word, as bash does."""
-    single = double = False
+def logical_lines(lines):
+    """Joins physical lines while a quote is open, cutting each line's
+    comment, so every yielded line holds whole quoted strings. Text left
+    inside an unclosed quote at the end is yielded as it stands."""
+    pending, single, double = [], False, False
+    for line in lines:
+        cut, single, double = _scan(line, single, double)
+        pending.append(cut)
+        if not single and not double:
+            yield "\n".join(pending)
+            pending = []
+    if pending:
+        yield "\n".join(pending)
+
+
+def _scan(line, single, double):
+    """Walks a line from the given quote state. Returns the line cut at an
+    unquoted comment and the quote state at its end."""
     i = 0
     while i < len(line):
         c = line[i]
@@ -96,9 +116,9 @@ def strip_comment(line):
         elif c == '"' and not single:
             double = not double
         elif c == "#" and not single and not double and (i == 0 or line[i - 1] in " \t;&|()<>"):
-            return line[:i]
+            return line[:i], single, double
         i += 1
-    return line
+    return line, single, double
 
 
 def strip_wrappers(tokens):
@@ -129,10 +149,14 @@ def strip_wrappers(tokens):
 
 
 def is_godot(word):
-    """A Godot binary by path or name, or a variable holding one (`$GODOT`,
-    `${GODOT:-godot}`, `$GODOT_BIN`)."""
-    name = os.path.basename(word).lower()
-    return name.lstrip('${"').startswith("godot") or "godot_bin" in name
+    """A Godot binary by path or name (`godot`, `godot4`, `godot.exe`,
+    `Godot_v4.3-stable_linux.x86_64`), or a variable holding one (`$GODOT`,
+    `${GODOT:-godot}`, `$GODOT_BIN`). A word that only starts with "godot",
+    such as `godot-patterns`, is not one."""
+    bare = word.lstrip('"').lower()
+    if bare.startswith("$"):
+        return GODOT_VARIABLE.match(bare) is not None
+    return GODOT_BINARY.match(os.path.basename(bare)) is not None
 
 
 def option_value(args, name):

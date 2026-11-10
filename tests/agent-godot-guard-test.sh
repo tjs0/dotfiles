@@ -31,6 +31,13 @@ for proto in claude agy; do
   check "$($proto 'ls -la')" "pass" "$proto: non-Godot command allowed"
   check "$($proto $'cat > x.json <<\'EOF\'\n"godot-guard": 1\ngodot --path .\nEOF')" "pass" "$proto: heredoc body ignored"
   check "$($proto $'cat > x <<EOF\nhi\nEOF\ngodot --path .')" "deny" "$proto: launch after heredoc denied"
+  check "$($proto $'git commit -m "docs: notes\nrun without --fixed-fps; godot-patterns and\nmore"')" "pass" "$proto: godot word inside a multi-line quoted string ignored"
+  check "$($proto $'echo "a\nb"; godot --path .')" "deny" "$proto: launch after a multi-line quoted string denied"
+  check "$($proto 'godot-patterns --path .')" "pass" "$proto: a command that only starts with godot is not Godot"
+  check "$($proto 'godot4 --path .')" "deny" "$proto: windowed godot4 launch denied"
+  check "$($proto '/opt/Godot_v4.3-stable_linux.x86_64 --path .')" "deny" "$proto: windowed versioned binary denied"
+  check "$($proto '"${GODOT:-/usr/bin/godot}" --path .')" "deny" "$proto: windowed \${GODOT:-path} launch denied"
+  check "$($proto '"$GODOT_BIN" --path .')" "deny" "$proto: windowed \$GODOT_BIN launch denied"
 done
 
 exit "$fail"
