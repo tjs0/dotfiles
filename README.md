@@ -25,6 +25,12 @@ codex plugin add agent-handoff@agent-handoff
 agy plugin install https://github.com/tjs0/agent-handoff
 ```
 
+Install the third-party Claude skills, opt-in only (see
+[Agent skills](#agent-skills)); rerun to update them:
+```
+~/.bin/claude-skills-sync
+```
+
 Symlink the global agent instructions (see [Agent global instructions](#agent-global-instructions)):
 ```
 ln -s ~/dotfiles/claude-config/CLAUDE.md ~/.claude/CLAUDE.md
@@ -322,6 +328,20 @@ it natively with `agy plugin install https://github.com/obra/superpowers`
 `using-superpowers` description prompts the model to load it. Codex loads
 marketplace plugins only in the interactive TUI; `codex exec` sees the
 `~/.codex/skills/` skills but not plugin skills.
+
+Third-party Claude skills that ship as plain git repos are listed in
+`claude-config/skills.txt` (name, URL, and the directory holding `SKILL.md`)
+and installed by `.bin/claude-skills-sync`. It clones or fast-forwards each
+repo under `~/.local/share/claude-skills/<name>`, copies the skill directory
+to `~/.claude/skills/<name>`, and adds `disable-model-invocation: true` to
+the copy's frontmatter. Claude Code then leaves the skill's description out
+of the context, and the skill loads only when invoked as `/<name>`. Patching
+the copy keeps the clones pristine, so updates never conflict; rerun the
+script to update. The copy step also flattens repos that keep `SKILL.md` in
+a subdirectory, which Claude Code would not find in a plain clone. It
+replaces only directories it marked (`.claude-skills-sync`), and removes a
+marked one whose name has left the list. `tests/claude-skills-sync-test.sh`
+covers it.
 
 ## Agent global instructions
 

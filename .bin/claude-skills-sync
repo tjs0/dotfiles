@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# Installs or updates the third-party skills listed in
+# claude-config/skills.txt. Each repo is cloned (or fast-forwarded) under
+# ~/.local/share/claude-skills/<name>, its skill directory is copied to
+# ~/.claude/skills/<name>, and the copy's SKILL.md gets
+# `disable-model-invocation: true`, so the skill's description stays out of
+# the context until it is invoked as /<name>. The clones stay pristine, so
+# pulls never conflict with the patch.
+#
+# A copied skill carries a .claude-skills-sync marker. Only marked
+# directories are replaced, and a marked directory whose name has left the
+# manifest is removed. An unmarked directory of the same name is left alone
+# and reported as an error.
+set -uo pipefail
+
+here="$(dirname "$(readlink -f "$0")")"
+manifest="${CLAUDE_SKILLS_MANIFEST:-$here/../claude-config/skills.txt}"
+repos="${XDG_DATA_HOME:-$HOME/.local/share}/claude-skills"
+skills="$HOME/.claude/skills"
+marker=".claude-skills-sync"
+
+# Rewrite SKILL.md's frontmatter so it holds exactly one
+# `disable-model-invocation: true` line, just before the closing ---.
+patch_frontmatter() {
+  local f="$1" out
+  out="$(awk '
+    NR == 1 { if ($0 != "---") exit 2; print; fm = 1; next }
+    fm && /^disable-model-invocation:/ { next }
+    fm && $0 == "---" { print "disable-model-invocation: true"; print; fm = 0; done = 1; next }
+    { print }
+    END { if (!done) exit 2 }
+  ' "$f")" || return 1
+  printf '%s\n' "$out" > "$f"
+}
+
+sync_one() {
+  local name="$1" url="$2" sub="$3"
+  local repo="$repos/$name" dest="$skills/$name" stage="$skills/.$name.new"
+
+  if [ -e "$dest" ] && [ ! -e "$dest/$marker" ]; then
+    echo "$name: $dest exists and is not managed by claude-skills-sync; move it away first" >&2
+    return 1
+  fi
+  if [ -d "$repo/.git" ]; then
+    git -C "$repo" pull -q --ff-only || { echo "$name: git pull failed in $repo" >&2; return 1; }
+  else
+    mkdir -p "$repos"
+    git clone -q "$url" "$repo" || { echo "$name: git clone $url failed" >&2; return 1; }
+  fi
+  if [ ! -f "$repo/$sub/SKILL.md" ]; then
+    echo "$name: no SKILL.md at $repo/$sub" >&2
+    return 1
+  fi
+
+  rm -rf "$stage"
+  mkdir -p "$stage"
+  rsync -a --exclude=.git "$repo/$sub/" "$stage/"
+  if ! patch_frontmatter "$stage/SKILL.md"; then
+    echo "$name: SKILL.md has no frontmatter to patch" >&2
+    rm -rf "$stage"
+    return 1
+  fi
+  git -C "$repo" rev-parse HEAD > "$stage/$marker"
+  rm -rf "$dest"
+  mv "$stage" "$dest"
+  echo "$name: $(git -C "$repo" log -1 --format='%h %s')"
+}
+
+fail=0
+declare -A wanted=()
+mkdir -p "$skills"
+while read -r name url sub _; do
+  case "$name" in ''|'#'*) continue ;; esac
+  wanted[$name]=1
+  sync_one "$name" "$url" "${sub:-.}" || fail=1
+done < "$manifest"
+
+for dir in "$skills"/*/; do
+  name="$(basename "$dir")"
+  if [ -e "$dir$marker" ] && [ -z "${wanted[$name]:-}" ]; then
+    rm -rf "$dir" "$repos/$name"
+    echo "$name: removed (no longer in $(basename "$manifest"))"
+  fi
+done
+exit "$fail"
