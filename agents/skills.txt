@@ -1,0 +1,7 @@
+# Third-party skills installed by .bin/agent-skills-sync for Claude Code,
+# Codex and Antigravity, all opt-in only. One per line:
+#   <name> <git url> <dir holding SKILL.md, relative to the repo root>
+anatomy          https://github.com/wheresryan22/anatomy   .
+no-ai-slop       https://github.com/petergyang/no-ai-slop  skills/no-ai-slop
+human-review     https://github.com/petergyang/human-review src
+frontend-design  https://github.com/anthropics/skills      skills/frontend-design

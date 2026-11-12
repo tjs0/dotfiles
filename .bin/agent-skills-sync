@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+# Installs or updates the third-party skills listed in agents/skills.txt for
+# Claude Code, Codex and Antigravity, opt-in only in each.
+#
+# Each repo is cloned (or fast-forwarded) to <base>/repos/<name>, where <base>
+# is ~/.local/share/agent-skills. Its skill directory is copied to
+# <base>/skills/<name> and the copy is patched:
+#   - SKILL.md frontmatter gets `disable-model-invocation: true` (Claude Code,
+#     Antigravity): the description stays out of the context until /<name>.
+#   - agents/openai.yaml gets `policy: allow_implicit_invocation: false`
+#     (Codex): the skill runs only when named as $<name>.
+# The copy is then symlinked into each agent's user skill directory. The
+# clones stay pristine, so pulls never conflict with the patch.
+#
+# Only symlinks into <base>/skills count as managed: those are replaced, and
+# removed once their name leaves the manifest. Anything else already at a
+# link's path is left alone and reported as an error.
+set -uo pipefail
+
+here="$(dirname "$(readlink -f "$0")")"
+manifest="${AGENT_SKILLS_MANIFEST:-$here/../agents/skills.txt}"
+base="${XDG_DATA_HOME:-$HOME/.local/share}/agent-skills"
+roots=("$HOME/.claude/skills" "$HOME/.agents/skills" "$HOME/.gemini/config/skills")
+
+# Rewrite SKILL.md's frontmatter so it holds exactly one
+# `disable-model-invocation: true` line, just before the closing ---.
+patch_frontmatter() {
+  local f="$1" out
+  out="$(awk '
+    NR == 1 { if ($0 != "---") exit 2; print; fm = 1; next }
+    fm && /^disable-model-invocation:/ { next }
+    fm && $0 == "---" { print "disable-model-invocation: true"; print; fm = 0; done = 1; next }
+    { print }
+    END { if (!done) exit 2 }
+  ' "$f")" || return 1
+  printf '%s\n' "$out" > "$f"
+}
+
+# Make agents/openai.yaml hold `allow_implicit_invocation: false` under a
+# top-level `policy:` key, keeping everything else in the file.
+patch_openai_yaml() {
+  local f="$1/agents/openai.yaml" out
+  mkdir -p "$1/agents"
+  touch "$f"
+  out="$(awk '
+    /^policy:/ { print; print "  allow_implicit_invocation: false"; inpol = 1; done = 1; next }
+    inpol && /^[^ \t]/ { inpol = 0 }
+    inpol && /^[ \t]+allow_implicit_invocation:/ { next }
+    { print }
+    END { if (!done) { print "policy:"; print "  allow_implicit_invocation: false" } }
+  ' "$f")"
+  printf '%s\n' "$out" > "$f"
+}
+
+managed() { [ -L "$1" ] && case "$(readlink "$1")" in "$base/skills/"*) return 0 ;; esac; return 1; }
+
+sync_one() {
+  local name="$1" url="$2" sub="$3"
+  local repo="$base/repos/$name" copy="$base/skills/$name" stage="$base/skills/.$name.new"
+
+  if [ -d "$repo/.git" ]; then
+    git -C "$repo" pull -q --ff-only || { echo "$name: git pull failed in $repo" >&2; return 1; }
+  else
+    mkdir -p "$base/repos"
+    git clone -q "$url" "$repo" || { echo "$name: git clone $url failed" >&2; return 1; }
+  fi
+  if [ ! -f "$repo/$sub/SKILL.md" ]; then
+    echo "$name: no SKILL.md at $repo/$sub" >&2
+    return 1
+  fi
+
+  rm -rf "$stage"
+  mkdir -p "$stage"
+  rsync -a --exclude=.git "$repo/$sub/" "$stage/"
+  if ! patch_frontmatter "$stage/SKILL.md"; then
+    echo "$name: SKILL.md has no frontmatter to patch" >&2
+    rm -rf "$stage"
+    return 1
+  fi
+  patch_openai_yaml "$stage"
+  rm -rf "$copy"
+  mv "$stage" "$copy"
+
+  local root link rc=0
+  for root in "${roots[@]}"; do
+    link="$root/$name"
+    if [ -e "$link" ] || [ -L "$link" ]; then
+      if ! managed "$link"; then
+        echo "$name: $link exists and is not managed by agent-skills-sync; move it away first" >&2
+        rc=1
+        continue
+      fi
+    fi
+    mkdir -p "$root"
+    ln -sfn "$copy" "$link"
+  done
+  echo "$name: $(git -C "$repo" log -1 --format='%h %s')"
+  return "$rc"
+}
+
+fail=0
+declare -A wanted=()
+while read -r name url sub _; do
+  case "$name" in ''|'#'*) continue ;; esac
+  wanted[$name]=1
+  sync_one "$name" "$url" "${sub:-.}" || fail=1
+done < "$manifest"
+
+for root in "${roots[@]}"; do
+  for link in "$root"/*; do
+    name="$(basename "$link")"
+    if managed "$link" && [ -z "${wanted[$name]:-}" ]; then
+      rm -f "$link"
+    fi
+  done
+done
+for copy in "$base/skills"/*; do
+  [ -d "$copy" ] || continue
+  name="$(basename "$copy")"
+  if [ -z "${wanted[$name]:-}" ]; then
+    rm -rf "$copy" "$base/repos/$name"
+    echo "$name: removed (no longer in $(basename "$manifest"))"
+  fi
+done
+exit "$fail"

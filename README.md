@@ -25,10 +25,10 @@ codex plugin add agent-handoff@agent-handoff
 agy plugin install https://github.com/tjs0/agent-handoff
 ```
 
-Install the third-party Claude skills, opt-in only (see
-[Agent skills](#agent-skills)); rerun to update them:
+Install the third-party skills for Claude Code, Codex and Antigravity, opt-in
+only (see [Agent skills](#agent-skills)); rerun to update them:
 ```
-~/.bin/claude-skills-sync
+~/.bin/agent-skills-sync
 ```
 
 Symlink the global agent instructions (see [Agent global instructions](#agent-global-instructions)):
@@ -325,23 +325,36 @@ obra/superpowers --ref <tag>` then `codex plugin add
 superpowers@superpowers-dev` (bump the ref to update). Antigravity installs
 it natively with `agy plugin install https://github.com/obra/superpowers`
 (rerun to update) and bootstraps through skill discovery: the
-`using-superpowers` description prompts the model to load it. Codex loads
-marketplace plugins only in the interactive TUI; `codex exec` sees the
-`~/.codex/skills/` skills but not plugin skills.
+`using-superpowers` description prompts the model to load it.
 
-Third-party Claude skills that ship as plain git repos are listed in
-`claude-config/skills.txt` (name, URL, and the directory holding `SKILL.md`)
-and installed by `.bin/claude-skills-sync`. It clones or fast-forwards each
-repo under `~/.local/share/claude-skills/<name>`, copies the skill directory
-to `~/.claude/skills/<name>`, and adds `disable-model-invocation: true` to
-the copy's frontmatter. Claude Code then leaves the skill's description out
-of the context, and the skill loads only when invoked as `/<name>`. Patching
-the copy keeps the clones pristine, so updates never conflict; rerun the
-script to update. The copy step also flattens repos that keep `SKILL.md` in
-a subdirectory, which Claude Code would not find in a plain clone. It
-replaces only directories it marked (`.claude-skills-sync`), and removes a
-marked one whose name has left the list. `tests/claude-skills-sync-test.sh`
-covers it.
+Third-party skills that ship as plain git repos are listed in
+`agents/skills.txt` (name, URL, and the directory holding `SKILL.md`) and
+installed for all three agents by `.bin/agent-skills-sync`; rerun it to
+update. Each one is opt-in only: its description stays out of the model's
+context, and it loads only when you name it (`/<name>` in Claude Code and
+Antigravity, `$<name>` in Codex). The script:
+
+- clones or fast-forwards each repo to
+  `~/.local/share/agent-skills/repos/<name>`, left pristine so pulls never
+  conflict;
+- copies the skill directory to `~/.local/share/agent-skills/skills/<name>`,
+  which also flattens repos that keep `SKILL.md` in a subdirectory (every
+  agent looks only one level deep);
+- patches the copy: `disable-model-invocation: true` in the `SKILL.md`
+  frontmatter, honored by Claude Code and Antigravity, and
+  `policy: allow_implicit_invocation: false` in `agents/openai.yaml`, honored
+  by Codex;
+- symlinks the copy into each agent's user skill directory:
+  `~/.claude/skills/`, `~/.agents/skills/` (Codex) and
+  `~/.gemini/config/skills/` (Antigravity).
+
+It treats only symlinks into `~/.local/share/agent-skills/skills/` as its own:
+it replaces those and removes one whose name has left the list, and reports
+anything else in the way as an error. Claude Code's `skillOverrides` setting
+could hide these skills without patching, but Codex and Antigravity ignore it,
+so the patch is what covers all three. Plugin skills (superpowers,
+agent-handoff) are outside this script; plugin updates would overwrite any
+patch. `tests/agent-skills-sync-test.sh` covers it.
 
 ## Agent global instructions
 

@@ -1,6 +1,0 @@
-# Third-party Claude Code skills installed by .bin/claude-skills-sync, all
-# opt-in only (disable-model-invocation: true). One per line:
-#   <name> <git url> <dir holding SKILL.md, relative to the repo root>
-anatomy       https://github.com/wheresryan22/anatomy   .
-no-ai-slop    https://github.com/petergyang/no-ai-slop  skills/no-ai-slop
-human-review  https://github.com/petergyang/human-review src
