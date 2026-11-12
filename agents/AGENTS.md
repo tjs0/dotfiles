@@ -133,6 +133,9 @@ fresh session must be able to resume from it alone.
 - Keep git history linear: no merge commits, ever. Integrate a branch,
   including a parallel worktree's, by rebasing it onto its target and
   fast-forwarding (`git merge --ff-only`), or by cherry-picking.
+- Put worktrees inside the repo they belong to, under `.worktrees/`
+  (`git worktree add .worktrees/<name> -b <branch>`), with `.worktrees/` in
+  the repo's `.gitignore`. Remove each worktree and its branch once merged.
 - Wrap anything that can hang (headless Godot, `flutter test`, game
   binaries) in `timeout`. Every background command gets one, wait loops
   included (`timeout 20m bash -c 'until ...; done'`): a hung background task
