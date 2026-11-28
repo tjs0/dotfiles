@@ -1,9 +1,8 @@
 {
-  "agentMode": "auto",
   "allowNonWorkspaceAccess": true,
   "artifactReviewPolicy": "agent-decides",
   "editorMode": "vim",
-  "model": "Gemini 4 Argon (Medium)",
+  "model": "Gemini 4 Carbon (Medium)",
   "permissions": {
     "allow": [
       "command(./build/native/sudoku-gen)",
@@ -123,7 +122,8 @@
     "/tmp/claude-1000/-home-tyler-temp-herdr/1d17db19-d47a-4462-bb70-1619459eefb3/scratchpad/probe",
     "/home/tyler/code/snipper",
     "/home/tyler/code/herdr-agent-usage",
-    "/home/tyler/code/folding"
+    "/home/tyler/code/folding",
+    "/home/tyler/code/firefox-ext-libby-audiobook-metadata"
   ],
   "vimInsertFirst": true
 }
