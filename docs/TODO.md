@@ -1,5 +1,8 @@
 # TODO
 
+- Find which Codex write replaces the `~/.codex/config.toml` symlink with a
+  regular file (seen once; CLI `mcp add`, `marketplace add` and Herdr's
+  installer keep it). If it recurs, guard it like `agy-settings-link`.
 - Codex `/clear` keeps the old `$ctx` on the Herdr sidebar until the next
   prompt: no Codex hook fires on `/clear` itself.
 - Decide `agent-approve`'s future: no agy mode honors its approvals while

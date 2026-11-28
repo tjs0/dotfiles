@@ -31,9 +31,14 @@ only (see [Agent skills](#agent-skills)); rerun to update them:
 ~/.bin/agent-skills-sync
 ```
 
-Symlink the global agent instructions (see [Agent global instructions](#agent-global-instructions)):
+Symlink Claude Code's config and generate the other agents' global
+instructions (see [Agent global instructions](#agent-global-instructions) and
+[Claude Code settings](#claude-code-settings)); Codex and Antigravity configs
+are linked in [Codex and Antigravity](#codex-and-antigravity):
 ```
 ln -s ~/dotfiles/claude-config/CLAUDE.md ~/.claude/CLAUDE.md
+ln -sfn ~/dotfiles/claude-config/settings.json ~/.claude/settings.json
+ln -sfn ~/dotfiles/claude-config/keybindings.json ~/.claude/keybindings.json
 ~/.bin/agents-md
 ```
 
@@ -111,27 +116,12 @@ shell or monitor whose `*.output` fd is still held open, or a background agent
 entry hasn't ended its turn. If it does, the harness will auto-resume the turn on
 its own, so the ball stays 🟢 instead of asking for attention it doesn't need.
 
-The `.tmux.conf` wiring lives in this repo. The Claude side lives in
-`~/.claude/settings.json` (machine-local, not tracked here). Reproduce it
-with the following; the status line runs the herdr-agent-usage plugin's
-script inside Herdr (see [Agent status in Herdr](#agent-status-in-herdr)) and
-`claude-tmux-status` elsewhere:
-
-```json
-  "statusLine": {
-    "type": "command",
-    "command": "if [ \"${HERDR_ENV:-}\" = 1 ]; then exec \"$HOME/.config/herdr/plugins/config/agent-usage/bin/claude-statusline\"; else exec \"$HOME/.bin/claude-tmux-status\"; fi"
-  },
-  "hooks": {
-    "SessionStart":     [ { "matcher": "startup|resume", "hooks": [ { "type": "command", "command": "$HOME/.bin/claude-tmux-state idle" } ] } ],
-    "UserPromptSubmit": [ { "hooks": [ { "type": "command", "command": "$HOME/.bin/claude-tmux-state running" } ] } ],
-    "PostToolUse":      [ { "hooks": [ { "type": "command", "command": "$HOME/.bin/claude-tmux-state running" } ] } ],
-    "Stop":             [ { "hooks": [ { "type": "command", "command": "$HOME/.bin/claude-tmux-state done" } ] } ],
-    "Notification":     [ { "hooks": [ { "type": "command", "command": "$HOME/.bin/claude-tmux-state waiting" } ] } ],
-    "SessionEnd":       [ { "hooks": [ { "type": "command", "command": "$HOME/.bin/claude-tmux-state clear" } ] },
-                          { "hooks": [ { "type": "command", "command": "$HOME/.config/herdr/plugins/config/agent-usage/bin/claude-session-end" } ] } ]
-  }
-```
+The `.tmux.conf` wiring lives in this repo, and the Claude side in
+`claude-config/settings.json`: `claude-tmux-state` hooks on `SessionStart`,
+`UserPromptSubmit`, `PostToolUse`, `Stop`, `Notification` and `SessionEnd`, and
+a `statusLine` that runs the herdr-agent-usage plugin's script inside Herdr
+(see [Agent status in Herdr](#agent-status-in-herdr)) and `claude-tmux-status`
+elsewhere.
 
 ## Agent Godot guard
 
@@ -152,26 +142,11 @@ covers both hook protocols.
 Claude Code and Codex share a hook protocol (`tool_input.command` in,
 `hookSpecificOutput.permissionDecision` out); Antigravity sends
 `toolCall.args.CommandLine` and takes `{"decision": "deny"}`. The script
-detects which one it got. Wire it up in each tool's machine-local config.
-
-`~/.claude/settings.json`:
-
-```json
-    "PreToolUse": [ { "matcher": "Bash", "hooks": [ { "type": "command", "command": "$HOME/.bin/agent-godot-guard" } ] } ]
-```
-
-`~/.codex/hooks.json`, under `"hooks"`. Codex runs a new or changed hook only
-after you trust it in the TUI (`/hooks`):
-
-```json
-    "PreToolUse": [ { "matcher": "^Bash$", "hooks": [ { "type": "command", "command": "$HOME/.bin/agent-godot-guard", "timeout": 10 } ] } ]
-```
-
-`~/.gemini/config/hooks.json`, as a top-level named hook:
-
-```json
-  "godot-guard": { "PreToolUse": [ { "matcher": "run_command", "hooks": [ { "type": "command", "command": "~/.bin/agent-godot-guard", "timeout": 10 } ] } ] }
-```
+detects which one it got. It is wired up as a `PreToolUse` hook in
+`claude-config/settings.json` (matcher `Bash`), `codex-config/hooks.json`
+(matcher `^Bash$`) and `antigravity/hooks.json` (the named hook `godot-guard`,
+matcher `run_command`). Codex runs a new or changed hook only after you trust
+it in the TUI (`/hooks`).
 
 The shell parsing lives in `.bin/agent_shell.py`, shared with the command
 approver and the background guard below.
@@ -185,13 +160,9 @@ then logs `FMOD failed to initialize any audio devices, running on emulated
 software output with no sound` and runs normally. ALSA is covered too, since
 its default device on Ubuntu is PipeWire's ALSA plugin. Your own terminals
 are untouched. Unlike the Godot guard, this sees every child process, not
-just the command line the agent typed.
-
-`~/.claude/settings.json`:
-
-```json
-  "env": { "PULSE_SERVER": "unix:/nonexistent", "PIPEWIRE_REMOTE": "/nonexistent" }
-```
+just the command line the agent typed. Claude Code sets
+`PULSE_SERVER=unix:/nonexistent` and `PIPEWIRE_REMOTE=/nonexistent` under
+`env` in `claude-config/settings.json`.
 
 ## Agent background guard
 
@@ -210,12 +181,7 @@ with a fixed command; it never rewrites the command. Foreground calls pass
 untouched, since the Bash tool's own timeout bounds them.
 `tests/agent-bg-guard-test.sh` covers it. It reads Claude Code's
 `run_in_background` field, so it is wired up for Claude Code only, in
-`~/.claude/settings.json` next to the Godot guard:
-
-```json
-    "PreToolUse": [ { "matcher": "Bash", "hooks": [ { "type": "command", "command": "$HOME/.bin/agent-godot-guard" },
-                                                    { "type": "command", "command": "$HOME/.bin/agent-bg-guard" } ] } ]
-```
+`claude-config/settings.json` next to the Godot guard.
 
 ## Agent command approver
 
@@ -275,11 +241,7 @@ permission rules decide, so the `git push` ask rule still applies. The
 approval reason starts with `agent-approve:` and names the rule.
 `tests/agent-approve-test.sh` covers each rule against a scratch repo.
 
-`~/.gemini/config/hooks.json`, as a top-level named hook:
-
-```json
-  "approve": { "PreToolUse": [ { "matcher": "run_command", "hooks": [ { "type": "command", "command": "~/.bin/agent-approve", "timeout": 10 } ] } ] }
-```
+It is the named hook `approve` in `antigravity/hooks.json`.
 
 How agy 1.3.1 treats a `PreToolUse` hook's decision for `run_command`, by
 `toolPermission` (tested interactively in a trusted scratch repo; print mode
@@ -371,27 +333,50 @@ agent's models, tools, or parameters goes in that agent's own file.
   `antigravity/AGENTS.md` into `~/.gemini/config/AGENTS.md`. Rerun it after
   editing any of them. `tests/agents-md-test.sh` covers it.
 
+## Claude Code settings
+
+`claude-config/settings.json` and `claude-config/keybindings.json` are
+symlinked into `~/.claude/` (setup block above). The settings hold the hooks
+and status line described in the sections above and below, the agent audio
+mute, permissions, plugins and marketplaces, and empty commit and PR
+attribution. Claude Code writes through the symlink, so "allow always" rules
+and plugin toggles show up as a git diff here. Review them before committing.
+
+Herdr's integration installer (`herdr integration install claude`, `codex`,
+`antigravity-cli`) writes its hook with an absolute path under your home
+directory into `claude-config/settings.json`, `codex-config/hooks.json` and
+`antigravity/hooks.json`, through the symlinks. On a machine with a different
+home directory, rerun it for each agent.
+
+`~/.claude/mcp-optional.json` holds API keys and stays untracked.
+
 ## Codex and Antigravity
 
 Claude Code is the primary agent; Codex and Antigravity get the same
 instructions, skills, and Godot guard through the sections above.
 
-Codex's `config.toml` and its execpolicy rules are tracked in
-`codex-config/`, symlinked into place:
+Codex's `config.toml`, `hooks.json` and execpolicy rules are tracked in
+`codex-config/`, and agy's hooks in `antigravity/hooks.json`, symlinked into
+place:
 
 ```
 ln -sfn ~/dotfiles/codex-config/config.toml ~/.codex/config.toml
+ln -sfn ~/dotfiles/codex-config/hooks.json ~/.codex/hooks.json
 mkdir -p ~/.codex/rules
 ln -sfn ~/dotfiles/codex-config/rules/default.rules ~/.codex/rules/default.rules
+mkdir -p ~/.gemini/config
+ln -sfn ~/dotfiles/antigravity/hooks.json ~/.gemini/config/hooks.json
 ```
 
-Codex writes through the symlinks rather than replacing them, so the trust
-entries and hook hashes it records in `config.toml`, and the rules it appends
-on "allow always", show up as a git diff here. `~/.codex/hooks.json` and
-`~/.gemini/config/hooks.json` stay machine-local.
+Codex's CLI writes (`codex mcp add`, `codex plugin marketplace add`) and its
+trust prompts go through the symlinks, so the trust entries and hook hashes
+it records in `config.toml`, and the rules it appends on "allow always", show
+up as a git diff here. Some Codex write has still replaced `config.toml` with
+a regular file once; if `ls -l ~/.codex/config.toml` shows no link, copy it
+over the tracked file, review the diff, and relink.
 
 Both set reasoning effort per session, and the main session pays it on every
-turn. In `~/.codex/config.toml`, above the first table:
+turn. `codex-config/config.toml` sets, above the first table:
 
 ```toml
 model_reasoning_effort = "medium"
@@ -411,18 +396,14 @@ agy saves settings by atomic rename ("allow always", trusting a folder,
 `/config`), which replaces the symlink with a regular file.
 `.bin/agy-settings-link`, a `PreInvocation` hook, moves that file over the
 tracked copy and restores the link, so agy's own changes show up as a git
-diff here. `tests/agy-settings-link-test.sh` covers it. In
-`~/.gemini/config/hooks.json`:
-
-```json
-  "settings-link": { "PreInvocation": [ { "type": "command", "command": "~/.bin/agy-settings-link", "timeout": 10 } ] }
-```
+diff here. `tests/agy-settings-link-test.sh` covers it. It is the named hook
+`settings-link` in `antigravity/hooks.json`.
 
 Context7 docs lookup, which Claude gets from its plugin, is a plain remote MCP
 server. It works without logging in, at lower rate limits. It is registered
 but disabled in all three agents: `"context7@claude-plugins-official": false`
-in `~/.claude/settings.json`, `enabled = false` under
-`[mcp_servers.context7]` in `~/.codex/config.toml`, and `"disabled": true` in
+in `claude-config/settings.json`, `enabled = false` under
+`[mcp_servers.context7]` in `codex-config/config.toml`, and `"disabled": true` in
 `~/.gemini/config/mcp_config.json`. To register it from scratch:
 
 ```
@@ -618,15 +599,8 @@ the tab bar and the Codex hooks all use that path. Its README has the wiring
 for each, how fresh each agent's numbers are, and why ctx is unavailable for
 agy.
 
-Codex hooks, in `~/.codex/hooks.json` under `"hooks"` (the `SessionStart`
-entry is a second group beside Herdr's own), then trust them in the TUI
-(`/hooks`):
-
-```json
-    "SessionStart": [ { "hooks": [ { "type": "command", "command": "$HOME/.config/herdr/plugins/config/agent-usage/bin/codex-ctx-hook", "timeout": 10 } ] } ],
-    "Stop": [ { "hooks": [ { "type": "command", "command": "$HOME/.config/herdr/plugins/config/agent-usage/bin/codex-ctx-hook", "timeout": 10 } ] } ],
-    "PostToolUse": [ { "hooks": [ { "type": "command", "command": "$HOME/.config/herdr/plugins/config/agent-usage/bin/codex-ctx-hook", "timeout": 10 } ] } ]
-```
+`codex-config/hooks.json` runs the plugin's `codex-ctx-hook` on
+`SessionStart` (a second group beside Herdr's own), `Stop` and `PostToolUse`.
 
 Codex TUIs share one background app-server daemon, which runs every session's
 hooks with the environment of the pane that started it, so without a fix all

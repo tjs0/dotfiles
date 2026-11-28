@@ -1,0 +1,225 @@
+{
+  "env": {
+    "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet",
+    "PULSE_SERVER": "unix:/nonexistent",
+    "PIPEWIRE_REMOTE": "/nonexistent"
+  },
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  },
+  "permissions": {
+    "allow": [
+      "Bash(apt-cache policy *)",
+      "Bash(apt-cache show *)",
+      "Bash(cmp *)",
+      "Bash(column *)",
+      "Bash(comm *)",
+      "Bash(cut *)",
+      "Bash(df *)",
+      "Bash(dpkg -l *)",
+      "Bash(du *)",
+      "Bash(file *)",
+      "Bash(flutter --version)",
+      "Bash(free *)",
+      "Bash(gh issue list *)",
+      "Bash(gh issue view *)",
+      "Bash(gh pr checks *)",
+      "Bash(gh pr diff *)",
+      "Bash(gh pr list *)",
+      "Bash(gh pr view *)",
+      "Bash(gh run list *)",
+      "Bash(gh run view *)",
+      "Bash(git blame *)",
+      "Bash(git branch --list *)",
+      "Bash(git branch --show-current)",
+      "Bash(git check-ignore *)",
+      "Bash(git config --get *)",
+      "Bash(git grep *)",
+      "Bash(git ls-files *)",
+      "Bash(git remote -v)",
+      "Bash(git rev-parse *)",
+      "Bash(git stash list *)",
+      "Bash(git worktree list *)",
+      "Bash(godot --version)",
+      "Bash(jq *)",
+      "Bash(lsblk *)",
+      "Bash(lspci *)",
+      "Bash(md5sum *)",
+      "Bash(nl *)",
+      "Bash(nm *)",
+      "Bash(nproc)",
+      "Bash(objdump *)",
+      "Bash(od *)",
+      "Bash(pgrep *)",
+      "Bash(pip list *)",
+      "Bash(pip show *)",
+      "Bash(ps *)",
+      "Bash(readelf *)",
+      "Bash(sha256sum *)",
+      "Bash(ss *)",
+      "Bash(stat *)",
+      "Bash(strings *)",
+      "Bash(systemctl status *)",
+      "Bash(uname *)"
+    ],
+    "defaultMode": "auto"
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$HOME/.bin/claude-tmux-state idle"
+          }
+        ]
+      },
+      {
+        "matcher": "^(startup|resume|clear|compact|fork)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash '/home/tyler/.claude/hooks/herdr-agent-state.sh' session",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$HOME/.bin/claude-tmux-state running"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$HOME/.bin/claude-tmux-state running"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$HOME/.bin/claude-tmux-state done"
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$HOME/.bin/claude-tmux-state waiting"
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$HOME/.bin/claude-tmux-state clear"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$HOME/.config/herdr/plugins/config/agent-usage/bin/claude-session-end"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$HOME/.bin/agent-godot-guard"
+          },
+          {
+            "type": "command",
+            "command": "$HOME/.bin/agent-bg-guard"
+          }
+        ]
+      }
+    ]
+  },
+  "enableWorkflows": false,
+  "statusLine": {
+    "type": "command",
+    "command": "if [ \"${HERDR_ENV:-}\" = 1 ]; then exec \"$HOME/.config/herdr/plugins/config/agent-usage/bin/claude-statusline\"; else exec \"$HOME/.bin/claude-tmux-status\"; fi"
+  },
+  "enabledPlugins": {
+    "github@claude-plugins-official": false,
+    "commit-commands@claude-plugins-official": false,
+    "context7@claude-plugins-official": false,
+    "universal-modder@universal-modder": false,
+    "superpowers@superpowers-marketplace": true,
+    "agent-handoff@agent-handoff": true
+  },
+  "extraKnownMarketplaces": {
+    "anthropic-agent-skills": {
+      "source": {
+        "source": "github",
+        "repo": "anthropics/skills"
+      }
+    },
+    "claude-community": {
+      "source": {
+        "source": "github",
+        "repo": "anthropics/claude-plugins-community"
+      }
+    },
+    "claude-code-plugins": {
+      "source": {
+        "source": "github",
+        "repo": "anthropics/claude-code"
+      }
+    },
+    "universal-modder": {
+      "source": {
+        "source": "github",
+        "repo": "rehan-remade/universal-modder"
+      }
+    },
+    "superpowers-marketplace": {
+      "source": {
+        "source": "github",
+        "repo": "obra/superpowers-marketplace"
+      }
+    },
+    "agent-handoff": {
+      "source": {
+        "source": "github",
+        "repo": "tjs0/agent-handoff"
+      }
+    }
+  },
+  "tui": "fullscreen",
+  "voice": {
+    "enabled": true,
+    "mode": "hold"
+  },
+  "skipWorkflowUsageWarning": true,
+  "theme": "dark",
+  "editorMode": "vim",
+  "skipAutoPermissionPrompt": true,
+  "voiceEnabled": true
+}

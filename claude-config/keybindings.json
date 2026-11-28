@@ -1,0 +1,25 @@
+{
+  "$schema": "https://www.schemastore.org/claude-code-keybindings.json",
+  "$docs": "https://code.claude.com/docs/en/keybindings",
+  "bindings": [
+    {
+      "context": "Select",
+      "bindings": {
+        "escape": null,
+        "ctrl+g": "select:cancel"
+      }
+    },
+    {
+      "context": "Chat",
+      "bindings": {
+        "alt+enter": "chat:newline"
+      }
+    },
+    {
+      "context": "Confirmation",
+      "bindings": {
+        "escape": null
+      }
+    }
+  ]
+}

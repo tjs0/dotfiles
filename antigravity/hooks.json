@@ -1,0 +1,48 @@
+{
+  "approve": {
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "~/.bin/agent-approve",
+            "timeout": 10,
+            "type": "command"
+          }
+        ],
+        "matcher": "run_command"
+      }
+    ]
+  },
+  "godot-guard": {
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "~/.bin/agent-godot-guard",
+            "timeout": 10,
+            "type": "command"
+          }
+        ],
+        "matcher": "run_command"
+      }
+    ]
+  },
+  "herdr": {
+    "PreInvocation": [
+      {
+        "command": "bash '/home/tyler/.gemini/config/hooks/herdr-agent-state.sh' session",
+        "timeout": 10,
+        "type": "command"
+      }
+    ]
+  },
+  "settings-link": {
+    "PreInvocation": [
+      {
+        "command": "~/.bin/agy-settings-link",
+        "timeout": 10,
+        "type": "command"
+      }
+    ]
+  }
+}
